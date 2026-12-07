@@ -1,0 +1,6 @@
+{
+  "name": "دفتر القروض",
+  "description": "سجل شخصي دقيق لحفظ القروض والديون لكل شخص ببطاقة مستقلة مع الملاحظات، الرصيد المتراكم، والمزامنة السحابية عبر بريدك الإلكتروني.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

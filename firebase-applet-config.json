@@ -1,0 +1,12 @@
+{
+  "projectId": "installment-radar",
+  "appId": "1:463849927907:web:7e6d3542171a501db101d6",
+  "apiKey": "AIzaSyD3rWogPgBnLdvkoG7cgYHYvPXuGSi_Kaw",
+  "authDomain": "installment-radar.firebaseapp.com",
+  "firestoreDatabaseId": "ai-studio-42d6b193-47ce-4c4f-8498-d491ae26c394",
+  "storageBucket": "installment-radar.firebasestorage.app",
+  "messagingSenderId": "463849927907",
+  "measurementId": "",
+  "oAuthClientId": "463849927907-u7rh9olvjaav8nca3qdbgl7q9r5j6tgh.apps.googleusercontent.com",
+  "recaptchaSiteKey": ""
+}

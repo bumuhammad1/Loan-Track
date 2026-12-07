@@ -1,0 +1,240 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Authenticated user profile and preferred ledger settings.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "description": "Firebase Auth user UID",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "description": "Verified user email address",
+          "maxLength": 200
+        },
+        "displayName": {
+          "type": "string",
+          "description": "User display name",
+          "maxLength": 120
+        },
+        "defaultCurrency": {
+          "type": "string",
+          "description": "Default currency code for new person cards",
+          "enum": ["USD", "EUR", "GBP", "SAR", "AED", "KWD", "QAR", "BHD", "OMR", "EGP", "JOD", "TRY", "CAD", "AUD", "CHF"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of profile creation"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of last profile update"
+        }
+      },
+      "required": ["uid", "email", "displayName", "defaultCurrency", "createdAt", "updatedAt"]
+    },
+    "Person": {
+      "title": "Person",
+      "description": "An individual contact with an isolated loan and debt ledger card.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "description": "Owner user UID",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "name": {
+          "type": "string",
+          "description": "Full name or nickname of the person",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "phone": {
+          "type": "string",
+          "description": "Optional phone number for WhatsApp reminders",
+          "maxLength": 32
+        },
+        "relation": {
+          "type": "string",
+          "description": "Relationship label such as friend, relative, colleague",
+          "maxLength": 60
+        },
+        "notes": {
+          "type": "string",
+          "description": "General notes about this person's account",
+          "maxLength": 500
+        },
+        "currency": {
+          "type": "string",
+          "description": "Currency code for this person's ledger",
+          "enum": ["USD", "EUR", "GBP", "SAR", "AED", "KWD", "QAR", "BHD", "OMR", "EGP", "JOD", "TRY", "CAD", "AUD", "CHF"]
+        },
+        "dueDate": {
+          "type": "string",
+          "description": "Optional expected settlement date (YYYY-MM-DD or empty)",
+          "maxLength": 20
+        },
+        "netBalance": {
+          "type": "number",
+          "description": "Net balance: positive means person owes user, negative means user owes person"
+        },
+        "totalGiven": {
+          "type": "number",
+          "description": "Cumulative amount given to this person"
+        },
+        "totalReceived": {
+          "type": "number",
+          "description": "Cumulative amount received from this person"
+        },
+        "transactionCount": {
+          "type": "number",
+          "description": "Total number of transactions with this person"
+        },
+        "isArchived": {
+          "type": "boolean",
+          "description": "Whether this person's card is archived"
+        },
+        "lastActivityAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Timestamp of most recent loan movement or creation"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when person card was created"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of last update"
+        }
+      },
+      "required": [
+        "ownerId",
+        "name",
+        "phone",
+        "relation",
+        "notes",
+        "currency",
+        "dueDate",
+        "netBalance",
+        "totalGiven",
+        "totalReceived",
+        "transactionCount",
+        "isArchived",
+        "lastActivityAt",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "LoanTransaction": {
+      "title": "LoanTransaction",
+      "description": "A single loan or repayment entry with reason note and payment method.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "description": "Owner user UID",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "personId": {
+          "type": "string",
+          "description": "Associated person document ID",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "direction": {
+          "type": "string",
+          "description": "given = user gave money to person; received = person gave money to user",
+          "enum": ["given", "received"]
+        },
+        "amount": {
+          "type": "number",
+          "description": "Positive monetary amount of the movement"
+        },
+        "note": {
+          "type": "string",
+          "description": "Reason or note explaining why the money was given or received",
+          "maxLength": 500
+        },
+        "category": {
+          "type": "string",
+          "description": "Reason category for analytics",
+          "enum": ["loan", "urgent", "bill", "errand", "business", "settlement", "other"]
+        },
+        "paymentMethod": {
+          "type": "string",
+          "description": "Payment channel used",
+          "enum": ["cash", "bank_transfer", "mada", "digital_wallet", "other"]
+        },
+        "occurredAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Date and time when the transaction happened"
+        },
+        "dueDate": {
+          "type": "string",
+          "description": "Optional repayment reminder date (YYYY-MM-DD or empty)",
+          "maxLength": 20
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of creation"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of last edit"
+        }
+      },
+      "required": [
+        "ownerId",
+        "personId",
+        "direction",
+        "amount",
+        "note",
+        "category",
+        "paymentMethod",
+        "occurredAt",
+        "dueDate",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": {
+        "$ref": "#/entities/UserProfile"
+      },
+      "description": "Private user profile and currency preferences, readable and writable only by the owner."
+    },
+    "/users/{userId}/people/{personId}": {
+      "schema": {
+        "$ref": "#/entities/Person"
+      },
+      "description": "Per-person loan ledger cards owned by the authenticated user."
+    },
+    "/users/{userId}/transactions/{transactionId}": {
+      "schema": {
+        "$ref": "#/entities/LoanTransaction"
+      },
+      "description": "Individual loan and repayment transactions linked to a person card."
+    }
+  }
+}
