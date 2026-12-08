@@ -25,8 +25,10 @@
         },
         "defaultCurrency": {
           "type": "string",
-          "description": "Default currency code for new person cards",
-          "enum": ["USD", "EUR", "GBP", "SAR", "AED", "KWD", "QAR", "BHD", "OMR", "EGP", "JOD", "TRY", "CAD", "AUD", "CHF"]
+          "description": "Default ISO/custom currency code (auto-detected by locale or USD)",
+          "minLength": 2,
+          "maxLength": 10,
+          "pattern": "^[A-Z0-9]+$"
         },
         "createdAt": {
           "type": "string",
@@ -40,6 +42,54 @@
         }
       },
       "required": ["uid", "email", "displayName", "defaultCurrency", "createdAt", "updatedAt"]
+    },
+    "CustomCurrency": {
+      "title": "CustomCurrency",
+      "description": "User-defined or manually added currency metadata synced across devices.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "description": "Owner user UID",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "code": {
+          "type": "string",
+          "description": "Uppercase currency code such as PKR or QAR",
+          "minLength": 2,
+          "maxLength": 10,
+          "pattern": "^[A-Z0-9]+$"
+        },
+        "labelAr": {
+          "type": "string",
+          "description": "Arabic display name",
+          "minLength": 1,
+          "maxLength": 60
+        },
+        "labelEn": {
+          "type": "string",
+          "description": "English display name",
+          "minLength": 1,
+          "maxLength": 60
+        },
+        "symbol": {
+          "type": "string",
+          "description": "Short currency symbol",
+          "minLength": 1,
+          "maxLength": 12
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["ownerId", "code", "labelAr", "labelEn", "symbol", "createdAt", "updatedAt"]
     },
     "Person": {
       "title": "Person",
@@ -77,7 +127,9 @@
         "currency": {
           "type": "string",
           "description": "Currency code for this person's ledger",
-          "enum": ["USD", "EUR", "GBP", "SAR", "AED", "KWD", "QAR", "BHD", "OMR", "EGP", "JOD", "TRY", "CAD", "AUD", "CHF"]
+          "minLength": 2,
+          "maxLength": 10,
+          "pattern": "^[A-Z0-9]+$"
         },
         "dueDate": {
           "type": "string",
@@ -179,7 +231,7 @@
         "paymentMethod": {
           "type": "string",
           "description": "Payment channel used",
-          "enum": ["cash", "bank_transfer", "mada", "digital_wallet", "other"]
+          "enum": ["cash", "bank_transfer", "debit_card", "digital_wallet", "mada", "other"]
         },
         "occurredAt": {
           "type": "string",
@@ -215,6 +267,191 @@
         "createdAt",
         "updatedAt"
       ]
+    },
+    "TrashItem": {
+      "title": "TrashItem",
+      "description": "Soft-deleted transaction or person card snapshot allowing full undo/restore.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "itemType": {
+          "type": "string",
+          "enum": ["transaction", "person"]
+        },
+        "originalId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "batchGroupId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "personId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "personName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "currency": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 10,
+          "pattern": "^[A-Z0-9]+$"
+        },
+        "direction": {
+          "type": "string",
+          "enum": ["given", "received"]
+        },
+        "amount": {
+          "type": "number"
+        },
+        "note": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "category": {
+          "type": "string",
+          "enum": ["loan", "urgent", "bill", "errand", "business", "settlement", "other"]
+        },
+        "paymentMethod": {
+          "type": "string",
+          "enum": ["cash", "bank_transfer", "debit_card", "digital_wallet", "mada", "other"]
+        },
+        "occurredAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "dueDate": {
+          "type": "string",
+          "maxLength": 20
+        },
+        "phone": {
+          "type": "string",
+          "maxLength": 32
+        },
+        "relation": {
+          "type": "string",
+          "maxLength": 60
+        },
+        "personNotes": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "isArchived": {
+          "type": "boolean"
+        },
+        "deletedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "itemType",
+        "originalId",
+        "batchGroupId",
+        "personId",
+        "personName",
+        "currency",
+        "direction",
+        "amount",
+        "note",
+        "category",
+        "paymentMethod",
+        "occurredAt",
+        "dueDate",
+        "phone",
+        "relation",
+        "personNotes",
+        "isArchived",
+        "deletedAt"
+      ]
+    },
+    "ActivityLog": {
+      "title": "ActivityLog",
+      "description": "Audit log of recent financial and account activities.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "action": {
+          "type": "string",
+          "enum": [
+            "person_created",
+            "person_updated",
+            "person_archived",
+            "person_unarchived",
+            "person_deleted",
+            "person_restored",
+            "tx_created",
+            "tx_updated",
+            "tx_deleted",
+            "tx_restored",
+            "account_settled"
+          ]
+        },
+        "personId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "personName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "summary": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "amount": {
+          "type": "number"
+        },
+        "currency": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 10,
+          "pattern": "^[A-Z0-9]+$"
+        },
+        "direction": {
+          "type": "string",
+          "enum": ["given", "received", "none"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "action",
+        "personId",
+        "personName",
+        "summary",
+        "amount",
+        "currency",
+        "direction",
+        "createdAt"
+      ]
     }
   },
   "firestore": {
@@ -223,6 +460,12 @@
         "$ref": "#/entities/UserProfile"
       },
       "description": "Private user profile and currency preferences, readable and writable only by the owner."
+    },
+    "/users/{userId}/customCurrencies/{currencyId}": {
+      "schema": {
+        "$ref": "#/entities/CustomCurrency"
+      },
+      "description": "Custom currencies added manually by the user."
     },
     "/users/{userId}/people/{personId}": {
       "schema": {
@@ -235,6 +478,18 @@
         "$ref": "#/entities/LoanTransaction"
       },
       "description": "Individual loan and repayment transactions linked to a person card."
+    },
+    "/users/{userId}/trash/{trashId}": {
+      "schema": {
+        "$ref": "#/entities/TrashItem"
+      },
+      "description": "Deleted operations and person cards stored for undo/restore."
+    },
+    "/users/{userId}/activityLogs/{logId}": {
+      "schema": {
+        "$ref": "#/entities/ActivityLog"
+      },
+      "description": "Recent account activity audit trail owned by the user."
     }
   }
 }

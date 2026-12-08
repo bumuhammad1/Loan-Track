@@ -1,6 +1,8 @@
 import { useMemo, useState } from 'react';
 import { toast } from 'sonner';
 import {
+  Archive,
+  ArchiveRestore,
   ArrowDownLeft,
   ArrowLeft,
   ArrowRight,
@@ -11,9 +13,11 @@ import {
   Edit3,
   MessageCircle,
   MoreHorizontal,
+  Phone,
   Printer,
   Search,
   Trash2,
+  X,
 } from 'lucide-react';
 import {
   AlertDialog,
@@ -42,6 +46,7 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { Input } from '@/components/ui/input';
+import { Progress } from '@/components/ui/progress';
 import { Separator } from '@/components/ui/separator';
 import {
   Table,
@@ -52,7 +57,12 @@ import {
   TableRow,
 } from '@/components/ui/table';
 import { useI18n } from '../locales';
-import type { LoanTransaction, Person, TransactionDirection } from '../types/ledger';
+import type {
+  CurrencyDefinition,
+  LoanTransaction,
+  Person,
+  TransactionDirection,
+} from '../types/ledger';
 import {
   buildRunningLedger,
   buildWhatsAppStatement,
@@ -61,21 +71,27 @@ import {
   formatAmount,
   formatDateOnly,
   formatDateTime,
+  formatMaskedPercent,
   getCategoryLabel,
+  getCurrencyLabel,
   getPaymentMethodLabel,
   getRelationLabel,
   isDateDueSoon,
   isDateOverdue,
+  toCents,
 } from '../utils/formatters';
 
 interface PersonDetailViewProps {
   person: Person;
   transactions: LoanTransaction[];
+  hideAmounts: boolean;
+  catalog: CurrencyDefinition[];
   onBack: () => void;
   onAddTransaction: (direction: TransactionDirection) => void;
   onEditTransaction: (tx: LoanTransaction) => void;
   onDeleteTransaction: (tx: LoanTransaction) => Promise<void>;
   onEditPerson: () => void;
+  onToggleArchive: () => Promise<void>;
   onDeletePerson: () => Promise<void>;
   onSettlePerson: () => Promise<void>;
 }
@@ -83,16 +99,20 @@ interface PersonDetailViewProps {
 export function PersonDetailView({
   person,
   transactions,
+  hideAmounts,
+  catalog,
   onBack,
   onAddTransaction,
   onEditTransaction,
   onDeleteTransaction,
   onEditPerson,
+  onToggleArchive,
   onDeletePerson,
   onSettlePerson,
 }: PersonDetailViewProps) {
   const { t, lang, dir } = useI18n();
   const [searchQuery, setSearchQuery] = useState('');
+  const [directionFilter, setDirectionFilter] = useState<'all' | TransactionDirection>('all');
   const [settleDialogOpen, setSettleDialogOpen] = useState(false);
   const [deletePersonDialogOpen, setDeletePersonDialogOpen] = useState(false);
   const [txToDelete, setTxToDelete] = useState<LoanTransaction | null>(null);
@@ -102,23 +122,51 @@ export function PersonDetailView({
 
   const filteredLedger = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
-    if (!q) return runningLedger;
-    return runningLedger.filter(
-      (tx) =>
+    return runningLedger.filter((tx) => {
+      if (directionFilter !== 'all' && tx.direction !== directionFilter) {
+        return false;
+      }
+      if (!q) return true;
+      return (
         tx.note.toLowerCase().includes(q) ||
         getCategoryLabel(tx.category, lang).toLowerCase().includes(q) ||
         getPaymentMethodLabel(tx.paymentMethod, lang).toLowerCase().includes(q) ||
         String(tx.amount).includes(q) ||
-        formatAmount(tx.amount, person.currency, lang).toLowerCase().includes(q),
-    );
-  }, [runningLedger, searchQuery, lang, person.currency]);
+        formatAmount(tx.amount, person.currency, lang, false, catalog).toLowerCase().includes(q)
+      );
+    });
+  }, [runningLedger, directionFilter, searchQuery, lang, person.currency, catalog]);
+
+  const repaymentMeta = useMemo(() => {
+    if (person.netBalance > 0 && person.totalGiven > 0) {
+      const totalCents = toCents(person.totalGiven);
+      const paidCents = Math.min(totalCents, Math.max(0, toCents(person.totalReceived)));
+      const pct = Math.min(100, Math.max(0, Math.round((paidCents / Math.max(1, totalCents)) * 100)));
+      return {
+        pct,
+        paid: Math.min(person.totalGiven, person.totalReceived),
+        total: person.totalGiven,
+      };
+    }
+    if (person.netBalance < 0 && person.totalReceived > 0) {
+      const totalCents = toCents(person.totalReceived);
+      const paidCents = Math.min(totalCents, Math.max(0, toCents(person.totalGiven)));
+      const pct = Math.min(100, Math.max(0, Math.round((paidCents / Math.max(1, totalCents)) * 100)));
+      return {
+        pct,
+        paid: Math.min(person.totalReceived, person.totalGiven),
+        total: person.totalReceived,
+      };
+    }
+    return null;
+  }, [person.netBalance, person.totalGiven, person.totalReceived]);
 
   const overdue = isDateOverdue(person.dueDate, person.netBalance);
   const dueSoon = isDateDueSoon(person.dueDate, person.netBalance);
 
   const whatsappText = useMemo(
-    () => buildWhatsAppStatement(person, runningLedger, lang),
-    [person, runningLedger, lang],
+    () => buildWhatsAppStatement(person, runningLedger, lang, catalog),
+    [person, runningLedger, lang, catalog],
   );
 
   const whatsappUrl = buildWhatsAppUrl(person.phone, whatsappText);
@@ -129,6 +177,28 @@ export function PersonDetailView({
       toast.success(t.detail.copySuccess);
     } catch {
       toast.error(t.detail.copyError);
+    }
+  };
+
+  const handleCopyPhone = async () => {
+    if (!person.phone) return;
+    try {
+      await navigator.clipboard.writeText(person.phone);
+      toast.success(t.detail.copyPhoneSuccess);
+    } catch {
+      toast.error(t.detail.copyError);
+    }
+  };
+
+  const handleToggleArchive = async () => {
+    setBusyAction(true);
+    try {
+      await onToggleArchive();
+      toast.success(person.isArchived ? t.detail.unarchiveSuccess : t.detail.archiveSuccess);
+    } catch {
+      toast.error(t.detail.archiveError);
+    } finally {
+      setBusyAction(false);
     }
   };
 
@@ -150,7 +220,6 @@ export function PersonDetailView({
     try {
       await onDeletePerson();
       setDeletePersonDialogOpen(false);
-      toast.success(t.detail.deletePersonSuccess(person.name));
     } catch {
       toast.error(t.detail.deletePersonError);
     } finally {
@@ -164,7 +233,6 @@ export function PersonDetailView({
     try {
       await onDeleteTransaction(txToDelete);
       setTxToDelete(null);
-      toast.success(t.detail.deleteTxSuccess);
     } catch {
       toast.error(t.detail.deleteTxError);
     } finally {
@@ -180,14 +248,31 @@ export function PersonDetailView({
         : t.detail.statusSettled;
 
   const initials = person.name.trim().slice(0, 2);
+  const telHref = person.phone ? `tel:${person.phone.replace(/[^\d+]/g, '')}` : '';
 
   return (
     <div className="space-y-4 sm:space-y-6 min-w-0">
+      {/* Print-Only Verified Statement Header */}
+      <div className="hidden print:flex items-end justify-between border-b pb-4 mb-2">
+        <div>
+          <p className="text-xs text-muted-foreground">{t.app.title}</p>
+          <h1 className="text-xl font-bold">{t.detail.printStatementHeader}</h1>
+        </div>
+        <div className="text-end text-xs text-muted-foreground">
+          <p>
+            {t.detail.printDateLabel}: {formatDateTime(new Date(), lang)}
+          </p>
+          <p className="font-mono-num">
+            {person.name} · {person.currency}
+          </p>
+        </div>
+      </div>
+
       {/* Top Toolbar */}
       <div className="no-print flex items-center justify-between gap-2">
         <Button type="button" variant="ghost" size="sm" className="h-9 px-2.5" onClick={onBack}>
           {dir === 'rtl' ? <ArrowRight className="size-4" /> : <ArrowLeft className="size-4" />}
-          <span>{t.detail.backToPeople}</span>
+          <span>{t.detail.backToHome}</span>
         </Button>
 
         <div className="flex items-center gap-1.5 sm:gap-2">
@@ -231,6 +316,16 @@ export function PersonDetailView({
                 <Edit3 className="size-4" />
                 <span>{t.detail.editPerson}</span>
               </DropdownMenuItem>
+              {telHref && (
+                <DropdownMenuItem
+                  onClick={() => {
+                    window.location.href = telHref;
+                  }}
+                >
+                  <Phone className="size-4" />
+                  <span>{t.detail.callPhone}</span>
+                </DropdownMenuItem>
+              )}
               <DropdownMenuItem
                 onClick={() =>
                   downloadCsvExport([person], transactions, `statement-${person.name}`, lang)
@@ -242,6 +337,16 @@ export function PersonDetailView({
               <DropdownMenuItem onClick={() => window.print()}>
                 <Printer className="size-4" />
                 <span>{t.detail.printStatement}</span>
+              </DropdownMenuItem>
+              <DropdownMenuItem disabled={busyAction} onClick={handleToggleArchive}>
+                {person.isArchived ? (
+                  <ArchiveRestore className="size-4" />
+                ) : (
+                  <Archive className="size-4" />
+                )}
+                <span>
+                  {person.isArchived ? t.detail.unarchivePerson : t.detail.archivePerson}
+                </span>
               </DropdownMenuItem>
               {person.netBalance !== 0 && (
                 <>
@@ -277,7 +382,7 @@ export function PersonDetailView({
                 <div className="flex flex-wrap items-center gap-2 min-w-0">
                   <CardTitle className="text-xl font-bold truncate">{person.name}</CardTitle>
                   <span className="text-[11px] font-mono-num px-1.5 py-0.5 rounded border bg-muted/50 text-muted-foreground shrink-0">
-                    {person.currency}
+                    {person.currency} · {getCurrencyLabel(person.currency, lang, catalog)}
                   </span>
                   {person.isArchived && (
                     <span className="text-[11px] px-1.5 py-0.5 rounded border bg-muted text-muted-foreground shrink-0">
@@ -290,9 +395,14 @@ export function PersonDetailView({
                   {person.phone && (
                     <>
                       <span aria-hidden="true">·</span>
-                      <span dir="ltr" className="font-mono-num">
+                      <button
+                        type="button"
+                        dir="ltr"
+                        onClick={handleCopyPhone}
+                        className="font-mono-num hover:text-foreground underline-offset-2 hover:underline cursor-pointer"
+                      >
                         {person.phone}
-                      </span>
+                      </button>
                     </>
                   )}
                   <span aria-hidden="true">·</span>
@@ -336,7 +446,7 @@ export function PersonDetailView({
                       : 'text-muted-foreground'
                 }`}
               >
-                {formatAmount(Math.abs(person.netBalance), person.currency, lang)}
+                {formatAmount(Math.abs(person.netBalance), person.currency, lang, hideAmounts, catalog)}
               </p>
             </div>
           </div>
@@ -351,7 +461,7 @@ export function PersonDetailView({
                 <span className="truncate">{t.detail.totalGivenLabel}</span>
               </p>
               <p className="text-base sm:text-lg font-bold font-mono-num text-red-600 dark:text-red-400 mt-1">
-                {formatAmount(person.totalGiven, person.currency, lang)}
+                {formatAmount(person.totalGiven, person.currency, lang, hideAmounts, catalog)}
               </p>
             </div>
 
@@ -361,7 +471,7 @@ export function PersonDetailView({
                 <span className="truncate">{t.detail.totalReceivedLabel}</span>
               </p>
               <p className="text-base sm:text-lg font-bold font-mono-num text-emerald-600 dark:text-emerald-400 mt-1">
-                {formatAmount(person.totalReceived, person.currency, lang)}
+                {formatAmount(person.totalReceived, person.currency, lang, hideAmounts, catalog)}
               </p>
             </div>
 
@@ -385,6 +495,24 @@ export function PersonDetailView({
               </Button>
             </div>
           </div>
+
+          {repaymentMeta && (
+            <div className="space-y-1.5">
+              <div className="flex items-center justify-between gap-2 text-xs text-muted-foreground">
+                <span>
+                  {t.detail.repaymentProgress(
+                    formatMaskedPercent(repaymentMeta.pct, hideAmounts),
+                    formatAmount(repaymentMeta.paid, person.currency, lang, hideAmounts, catalog),
+                    formatAmount(repaymentMeta.total, person.currency, lang, hideAmounts, catalog),
+                  )}
+                </span>
+                <span className="font-mono-num font-semibold text-foreground">
+                  {formatMaskedPercent(repaymentMeta.pct, hideAmounts)}
+                </span>
+              </div>
+              <Progress value={hideAmounts ? 0 : repaymentMeta.pct} />
+            </div>
+          )}
 
           {person.netBalance !== 0 && (
             <>
@@ -410,22 +538,57 @@ export function PersonDetailView({
       {/* Isolated Person Statement (Mobile Feed + Desktop Table) */}
       <Card>
         <CardHeader className="border-b pb-4">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
             <div className="min-w-0">
               <CardTitle>{t.detail.ledgerTitle(person.name)}</CardTitle>
               <CardDescription>{t.detail.ledgerDesc}</CardDescription>
             </div>
 
             {runningLedger.length > 0 && (
-              <div className="no-print relative w-full sm:w-64">
-                <Search className="size-4 text-muted-foreground absolute start-3 top-1/2 -translate-y-1/2 pointer-events-none" />
-                <Input
-                  type="text"
-                  value={searchQuery}
-                  onChange={(e) => setSearchQuery(e.target.value)}
-                  placeholder={t.detail.searchPlaceholder}
-                  className="ps-9 h-9 text-xs"
-                />
+              <div className="no-print flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
+                <div className="inline-flex items-center rounded-lg bg-muted/60 p-1 border shrink-0">
+                  {(
+                    [
+                      { id: 'all', label: t.detail.filterAll },
+                      { id: 'given', label: t.detail.filterOut },
+                      { id: 'received', label: t.detail.filterIn },
+                    ] as const
+                  ).map((opt) => (
+                    <button
+                      key={opt.id}
+                      type="button"
+                      onClick={() => setDirectionFilter(opt.id)}
+                      className={`h-7 px-2.5 rounded-md text-xs font-medium transition-colors whitespace-nowrap cursor-pointer ${
+                        directionFilter === opt.id
+                          ? 'bg-background text-foreground shadow-xs font-semibold'
+                          : 'text-muted-foreground hover:text-foreground'
+                      }`}
+                    >
+                      {opt.label}
+                    </button>
+                  ))}
+                </div>
+
+                <div className="relative w-full sm:w-56">
+                  <Search className="size-4 text-muted-foreground absolute start-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                  <Input
+                    type="text"
+                    value={searchQuery}
+                    onChange={(e) => setSearchQuery(e.target.value)}
+                    placeholder={t.detail.searchPlaceholder}
+                    className="ps-9 pe-8 h-9 text-xs"
+                  />
+                  {searchQuery && (
+                    <button
+                      type="button"
+                      aria-label={t.directory.clearSearchAria}
+                      onClick={() => setSearchQuery('')}
+                      className="absolute end-2.5 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground cursor-pointer"
+                    >
+                      <X className="size-3.5" />
+                    </button>
+                  )}
+                </div>
               </div>
             )}
           </div>
@@ -521,7 +684,7 @@ export function PersonDetailView({
                                 : 'text-emerald-600 dark:text-emerald-400'
                             }`}
                           >
-                            {formatAmount(tx.amount, person.currency, lang)}
+                            {formatAmount(tx.amount, person.currency, lang, hideAmounts, catalog)}
                           </p>
                           <p
                             className={`text-[11px] font-semibold font-mono-num ${
@@ -533,10 +696,10 @@ export function PersonDetailView({
                             }`}
                           >
                             {tx.runningBalance > 0
-                              ? `${t.detail.balForMe}: ${formatAmount(tx.runningBalance, person.currency, lang)}`
+                              ? `${t.detail.balForMe}: ${formatAmount(tx.runningBalance, person.currency, lang, hideAmounts, catalog)}`
                               : tx.runningBalance < 0
-                                ? `${t.detail.balOnMe}: ${formatAmount(Math.abs(tx.runningBalance), person.currency, lang)}`
-                                : `${t.detail.balSettled}: ${formatAmount(0, person.currency, lang)}`}
+                                ? `${t.detail.balOnMe}: ${formatAmount(Math.abs(tx.runningBalance), person.currency, lang, hideAmounts, catalog)}`
+                                : `${t.detail.balSettled}: ${formatAmount(0, person.currency, lang, hideAmounts, catalog)}`}
                           </p>
                         </div>
                       </div>
@@ -626,10 +789,14 @@ export function PersonDetailView({
                               : ''}
                           </TableCell>
                           <TableCell className="font-bold font-mono-num text-red-600 dark:text-red-400">
-                            {isGiven ? formatAmount(tx.amount, person.currency, lang) : '—'}
+                            {isGiven
+                              ? formatAmount(tx.amount, person.currency, lang, hideAmounts, catalog)
+                              : '—'}
                           </TableCell>
                           <TableCell className="font-bold font-mono-num text-emerald-600 dark:text-emerald-400">
-                            {!isGiven ? formatAmount(tx.amount, person.currency, lang) : '—'}
+                            {!isGiven
+                              ? formatAmount(tx.amount, person.currency, lang, hideAmounts, catalog)
+                              : '—'}
                           </TableCell>
                           <TableCell>
                             <span
@@ -642,10 +809,10 @@ export function PersonDetailView({
                               }`}
                             >
                               {tx.runningBalance > 0
-                                ? `${t.detail.balForMe}: ${formatAmount(tx.runningBalance, person.currency, lang)}`
+                                ? `${t.detail.balForMe}: ${formatAmount(tx.runningBalance, person.currency, lang, hideAmounts, catalog)}`
                                 : tx.runningBalance < 0
-                                  ? `${t.detail.balOnMe}: ${formatAmount(Math.abs(tx.runningBalance), person.currency, lang)}`
-                                  : `${t.detail.balSettled} (${formatAmount(0, person.currency, lang)})`}
+                                  ? `${t.detail.balOnMe}: ${formatAmount(Math.abs(tx.runningBalance), person.currency, lang, hideAmounts, catalog)}`
+                                  : `${t.detail.balSettled} (${formatAmount(0, person.currency, lang, hideAmounts, catalog)})`}
                             </span>
                           </TableCell>
                           <TableCell className="no-print text-end">
@@ -683,18 +850,21 @@ export function PersonDetailView({
       </Card>
 
       {/* AlertDialog: Settle Person */}
-      <AlertDialog open={settleDialogOpen} onOpenChange={setSettleDialogOpen}>
+      <AlertDialog
+        open={settleDialogOpen}
+        onOpenChange={(open) => !busyAction && setSettleDialogOpen(open)}
+      >
         <AlertDialogContent dir={dir} className="w-[calc(100%-2rem)] sm:max-w-sm">
           <AlertDialogHeader>
             <AlertDialogTitle>{t.detail.settleDialogTitle(person.name)}</AlertDialogTitle>
             <AlertDialogDescription>
               {t.detail.settleDialogDesc(
-                formatAmount(Math.abs(person.netBalance), person.currency, lang),
+                formatAmount(Math.abs(person.netBalance), person.currency, lang, hideAmounts, catalog),
               )}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel>{t.detail.cancel}</AlertDialogCancel>
+            <AlertDialogCancel disabled={busyAction}>{t.detail.cancel}</AlertDialogCancel>
             <AlertDialogAction disabled={busyAction} onClick={handleConfirmSettle}>
               {busyAction ? t.detail.settling : t.detail.confirmSettle}
             </AlertDialogAction>
@@ -705,7 +875,7 @@ export function PersonDetailView({
       {/* AlertDialog: Delete Person */}
       <AlertDialog
         open={deletePersonDialogOpen}
-        onOpenChange={setDeletePersonDialogOpen}
+        onOpenChange={(open) => !busyAction && setDeletePersonDialogOpen(open)}
       >
         <AlertDialogContent dir={dir} className="w-[calc(100%-2rem)] sm:max-w-sm">
           <AlertDialogHeader>
@@ -715,13 +885,13 @@ export function PersonDetailView({
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel>{t.detail.cancel}</AlertDialogCancel>
+            <AlertDialogCancel disabled={busyAction}>{t.detail.cancel}</AlertDialogCancel>
             <AlertDialogAction
               variant="destructive"
               disabled={busyAction}
               onClick={handleConfirmDeletePerson}
             >
-              {busyAction ? t.detail.deleting : t.detail.deleteForever}
+              {busyAction ? t.detail.deleting : t.detail.deleteConfirmBtn}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
@@ -730,7 +900,7 @@ export function PersonDetailView({
       {/* AlertDialog: Delete Transaction */}
       <AlertDialog
         open={Boolean(txToDelete)}
-        onOpenChange={(open) => !open && setTxToDelete(null)}
+        onOpenChange={(open) => !open && !busyAction && setTxToDelete(null)}
       >
         <AlertDialogContent dir={dir} className="w-[calc(100%-2rem)] sm:max-w-sm">
           <AlertDialogHeader>
@@ -738,7 +908,7 @@ export function PersonDetailView({
             <AlertDialogDescription>{t.detail.deleteTxDesc}</AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel>{t.detail.cancel}</AlertDialogCancel>
+            <AlertDialogCancel disabled={busyAction}>{t.detail.cancel}</AlertDialogCancel>
             <AlertDialogAction
               variant="destructive"
               disabled={busyAction}

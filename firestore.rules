@@ -30,7 +30,7 @@ service cloud.firestore {
     }
 
     function isValidCurrency(currency) {
-      return currency in ['USD', 'EUR', 'GBP', 'SAR', 'AED', 'KWD', 'QAR', 'BHD', 'OMR', 'EGP', 'JOD', 'TRY', 'CAD', 'AUD', 'CHF'];
+      return currency is string && currency.size() >= 2 && currency.size() <= 10 && currency.matches('^[A-Z0-9]+$');
     }
 
     function isValidCategory(category) {
@@ -38,7 +38,15 @@ service cloud.firestore {
     }
 
     function isValidPaymentMethod(method) {
-      return method in ['cash', 'bank_transfer', 'mada', 'digital_wallet', 'other'];
+      return method in ['cash', 'bank_transfer', 'debit_card', 'digital_wallet', 'mada', 'other'];
+    }
+
+    function isValidActivityAction(action) {
+      return action in [
+        'person_created', 'person_updated', 'person_archived', 'person_unarchived',
+        'person_deleted', 'person_restored', 'tx_created', 'tx_updated',
+        'tx_deleted', 'tx_restored', 'account_settled'
+      ];
     }
 
     // --- Validation Blueprints ---
@@ -50,6 +58,19 @@ service cloud.firestore {
         && data.email is string && data.email.size() >= 3 && data.email.size() <= 200
         && data.displayName is string && data.displayName.size() <= 120
         && isValidCurrency(data.defaultCurrency)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidCustomCurrency(data) {
+      return data.keys().hasAll(['ownerId', 'code', 'labelAr', 'labelEn', 'symbol', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'code', 'labelAr', 'labelEn', 'symbol', 'createdAt', 'updatedAt'])
+        && isValidId(data.ownerId)
+        && data.ownerId == request.auth.uid
+        && isValidCurrency(data.code)
+        && data.labelAr is string && data.labelAr.size() >= 1 && data.labelAr.size() <= 60
+        && data.labelEn is string && data.labelEn.size() >= 1 && data.labelEn.size() <= 60
+        && data.symbol is string && data.symbol.size() >= 1 && data.symbol.size() <= 12
         && data.createdAt is timestamp
         && data.updatedAt is timestamp;
     }
@@ -106,6 +127,60 @@ service cloud.firestore {
         && data.updatedAt is timestamp;
     }
 
+    function isValidTrashItem(data) {
+      return data.keys().hasAll([
+          'ownerId', 'itemType', 'originalId', 'batchGroupId', 'personId', 'personName',
+          'currency', 'direction', 'amount', 'note', 'category', 'paymentMethod',
+          'occurredAt', 'dueDate', 'phone', 'relation', 'personNotes', 'isArchived', 'deletedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'itemType', 'originalId', 'batchGroupId', 'personId', 'personName',
+          'currency', 'direction', 'amount', 'note', 'category', 'paymentMethod',
+          'occurredAt', 'dueDate', 'phone', 'relation', 'personNotes', 'isArchived', 'deletedAt'
+        ])
+        && isValidId(data.ownerId)
+        && data.ownerId == request.auth.uid
+        && data.itemType in ['transaction', 'person']
+        && isValidId(data.originalId)
+        && isValidId(data.batchGroupId)
+        && isValidId(data.personId)
+        && data.personName is string && data.personName.size() >= 1 && data.personName.size() <= 100
+        && isValidCurrency(data.currency)
+        && data.direction in ['given', 'received']
+        && data.amount is number && data.amount >= 0 && data.amount <= 100000000
+        && data.note is string && data.note.size() <= 500
+        && isValidCategory(data.category)
+        && isValidPaymentMethod(data.paymentMethod)
+        && data.occurredAt is timestamp
+        && data.dueDate is string && data.dueDate.size() <= 20
+        && data.phone is string && data.phone.size() <= 32
+        && data.relation is string && data.relation.size() <= 60
+        && data.personNotes is string && data.personNotes.size() <= 500
+        && data.isArchived is bool
+        && data.deletedAt is timestamp;
+    }
+
+    function isValidActivityLog(data) {
+      return data.keys().hasAll([
+          'ownerId', 'action', 'personId', 'personName', 'summary',
+          'amount', 'currency', 'direction', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'action', 'personId', 'personName', 'summary',
+          'amount', 'currency', 'direction', 'createdAt'
+        ])
+        && isValidId(data.ownerId)
+        && data.ownerId == request.auth.uid
+        && isValidActivityAction(data.action)
+        && isValidId(data.personId)
+        && data.personName is string && data.personName.size() >= 1 && data.personName.size() <= 100
+        && data.summary is string && data.summary.size() <= 300
+        && data.amount is number && data.amount >= 0 && data.amount <= 100000000
+        && isValidCurrency(data.currency)
+        && data.direction in ['given', 'received', 'none']
+        && data.createdAt is timestamp;
+    }
+
     // --- Collection Rules ---
     match /users/{userId} {
       allow get: if isValidId(userId) && isOwner(userId);
@@ -126,6 +201,28 @@ service cloud.firestore {
         && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'defaultCurrency', 'updatedAt']);
       allow delete: if false;
 
+      match /customCurrencies/{currencyId} {
+        allow get: if isValidId(userId) && isValidId(currencyId) && isOwner(userId);
+        allow list: if isValidId(userId) && isOwner(userId) && existing().ownerId == request.auth.uid;
+        allow create: if isValidId(userId)
+          && isValidId(currencyId)
+          && isOwner(userId)
+          && isValidCustomCurrency(incoming())
+          && incoming().code == currencyId
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+        allow update: if isValidId(userId)
+          && isValidId(currencyId)
+          && isOwner(userId)
+          && isValidCustomCurrency(incoming())
+          && incoming().ownerId == existing().ownerId
+          && incoming().code == existing().code
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly(['labelAr', 'labelEn', 'symbol', 'updatedAt']);
+        allow delete: if isValidId(userId) && isValidId(currencyId) && isOwner(userId);
+      }
+
       match /people/{personId} {
         allow get: if isValidId(userId) && isValidId(personId) && isOwner(userId);
         allow list: if isValidId(userId) && isOwner(userId) && existing().ownerId == request.auth.uid;
@@ -143,7 +240,10 @@ service cloud.firestore {
           && incoming().createdAt == existing().createdAt
           && incoming().updatedAt == request.time
           && (
-            incoming().diff(existing()).affectedKeys().hasOnly(['name', 'phone', 'relation', 'notes', 'currency', 'dueDate', 'isArchived', 'updatedAt'])
+            (
+              incoming().diff(existing()).affectedKeys().hasOnly(['name', 'phone', 'relation', 'notes', 'currency', 'dueDate', 'isArchived', 'updatedAt'])
+              && (existing().transactionCount == 0 || incoming().currency == existing().currency)
+            )
             || incoming().diff(existing()).affectedKeys().hasOnly(['netBalance', 'totalGiven', 'totalReceived', 'transactionCount', 'lastActivityAt', 'dueDate', 'updatedAt'])
           );
         allow delete: if isValidId(userId) && isValidId(personId) && isOwner(userId);
@@ -177,6 +277,30 @@ service cloud.firestore {
             !existsAfter(/databases/$(database)/documents/users/$(userId)/people/$(existing().personId))
             || getAfter(/databases/$(database)/documents/users/$(userId)/people/$(existing().personId)).data.updatedAt == request.time
           );
+      }
+
+      match /trash/{trashId} {
+        allow get: if isValidId(userId) && isValidId(trashId) && isOwner(userId);
+        allow list: if isValidId(userId) && isOwner(userId) && existing().ownerId == request.auth.uid;
+        allow create: if isValidId(userId)
+          && isValidId(trashId)
+          && isOwner(userId)
+          && isValidTrashItem(incoming())
+          && incoming().deletedAt == request.time;
+        allow update: if false;
+        allow delete: if isValidId(userId) && isValidId(trashId) && isOwner(userId);
+      }
+
+      match /activityLogs/{logId} {
+        allow get: if isValidId(userId) && isValidId(logId) && isOwner(userId);
+        allow list: if isValidId(userId) && isOwner(userId) && existing().ownerId == request.auth.uid;
+        allow create: if isValidId(userId)
+          && isValidId(logId)
+          && isOwner(userId)
+          && isValidActivityLog(incoming())
+          && incoming().createdAt == request.time;
+        allow update: if false;
+        allow delete: if isValidId(userId) && isValidId(logId) && isOwner(userId);
       }
     }
   }

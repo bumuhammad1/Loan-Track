@@ -23,32 +23,36 @@ import { useI18n, type Language } from '../locales';
 import {
   BLUEPRINT_LIMITS,
   CATEGORY_KEYS,
-  CURRENCIES,
   PAYMENT_METHOD_KEYS,
   type CurrencyCode,
+  type CurrencyDefinition,
   type LoanTransaction,
   type PaymentMethod,
   type Person,
   type TransactionCategory,
   type TransactionDirection,
 } from '../types/ledger';
+import { formatAmount, getCurrencySymbol, roundMoney } from '../utils/formatters';
 import {
-  formatAmount,
-  getCurrencyLabel,
-  getCurrencySymbol,
-} from '../utils/formatters';
-import { computeProjectedBalance, type TransactionInput } from '../services/ledgerService';
+  computeProjectedBalance,
+  type SaveCustomCurrencyInput,
+  type TransactionInput,
+} from '../services/ledgerService';
+import { CurrencyCombobox } from './CurrencyCombobox';
 
 interface TransactionModalProps {
   isOpen: boolean;
   onClose: () => void;
   people: Person[];
   defaultCurrency: CurrencyCode;
+  catalog: CurrencyDefinition[];
+  hideAmounts: boolean;
   preselectedPersonId?: string | null;
   preselectedDirection?: TransactionDirection;
   editingTransaction?: LoanTransaction | null;
   onSave: (data: TransactionInput) => Promise<void>;
   onCreateQuickPerson: (name: string, currency: CurrencyCode) => Promise<string>;
+  onCreateCustomCurrency: (input: SaveCustomCurrencyInput) => Promise<CurrencyCode>;
 }
 
 function toLocalDateTimeInput(date: Date): string {
@@ -61,11 +65,14 @@ export function TransactionModal({
   onClose,
   people,
   defaultCurrency,
+  catalog,
+  hideAmounts,
   preselectedPersonId,
   preselectedDirection = 'given',
   editingTransaction,
   onSave,
   onCreateQuickPerson,
+  onCreateCustomCurrency,
 }: TransactionModalProps) {
   const { t, lang, dir } = useI18n();
   const [personId, setPersonId] = useState(
@@ -83,7 +90,9 @@ export function TransactionModal({
     editingTransaction?.category ?? 'loan',
   );
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>(
-    editingTransaction?.paymentMethod ?? 'bank_transfer',
+    editingTransaction?.paymentMethod === 'mada'
+      ? 'debit_card'
+      : (editingTransaction?.paymentMethod ?? 'bank_transfer'),
   );
   const [occurredAtStr, setOccurredAtStr] = useState(
     editingTransaction?.occurredAt?.toDate
@@ -100,14 +109,18 @@ export function TransactionModal({
     : (selectedPerson?.currency ?? defaultCurrency);
   const currentNetBalance = showQuickAddPerson ? 0 : (selectedPerson?.netBalance ?? 0);
 
-  const formatSignedBalanceLabel = (balance: number, currency: CurrencyCode, activeLang: Language) => {
+  const formatSignedBalanceLabel = (
+    balance: number,
+    currency: CurrencyCode,
+    activeLang: Language,
+  ) => {
     if (balance > 0) {
-      return `${t.directory.prefixForMe}${formatAmount(balance, currency, activeLang)}`;
+      return `${t.directory.prefixForMe}${formatAmount(balance, currency, activeLang, hideAmounts, catalog)}`;
     }
     if (balance < 0) {
-      return `${t.directory.prefixOnMe}${formatAmount(Math.abs(balance), currency, activeLang)}`;
+      return `${t.directory.prefixOnMe}${formatAmount(Math.abs(balance), currency, activeLang, hideAmounts, catalog)}`;
     }
-    return `${t.detail.balSettled} (${formatAmount(0, currency, activeLang)})`;
+    return `${t.detail.balSettled} (${formatAmount(0, currency, activeLang, hideAmounts, catalog)})`;
   };
 
   const projectedBalance = useMemo(() => {
@@ -115,6 +128,13 @@ export function TransactionModal({
     if (!Number.isFinite(numericAmount) || numericAmount <= 0) return null;
     return computeProjectedBalance(currentNetBalance, direction, numericAmount, editingTransaction);
   }, [amount, currentNetBalance, direction, editingTransaction]);
+
+  const absCurrentBalance = roundMoney(Math.abs(currentNetBalance));
+  const halfCurrentBalance = roundMoney(absCurrentBalance / 2);
+  const canQuickFillBalance =
+    !editingTransaction && !showQuickAddPerson && Boolean(selectedPerson) && absCurrentBalance > 0;
+  const quickNotes =
+    direction === 'given' ? t.txModal.quickNotesGiven : t.txModal.quickNotesReceived;
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
@@ -246,7 +266,7 @@ export function TransactionModal({
               </div>
 
               {showQuickAddPerson ? (
-                <div className="grid grid-cols-1 sm:grid-cols-12 gap-2.5">
+                <div className="space-y-2.5">
                   <Input
                     type="text"
                     value={newPersonName}
@@ -254,28 +274,16 @@ export function TransactionModal({
                     maxLength={BLUEPRINT_LIMITS.PERSON_NAME_MAX}
                     placeholder={t.txModal.newPersonPlaceholder}
                     required
-                    className="h-10 sm:col-span-7"
+                    className="h-10"
                   />
-                  <Select
+                  <CurrencyCombobox
                     value={newPersonCurrency}
-                    onValueChange={(val) => val && setNewPersonCurrency(val as CurrencyCode)}
-                  >
-                    <SelectTrigger
-                      className="w-full h-10 sm:col-span-5"
-                      aria-label={t.txModal.newPersonCurrencyLabel}
-                    >
-                      <SelectValue>
-                        {newPersonCurrency} ({getCurrencySymbol(newPersonCurrency, lang)})
-                      </SelectValue>
-                    </SelectTrigger>
-                    <SelectContent>
-                      {CURRENCIES.map((c) => (
-                        <SelectItem key={c.code} value={c.code}>
-                          {getCurrencyLabel(c.code, lang)} ({getCurrencySymbol(c.code, lang)})
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
+                    onChange={setNewPersonCurrency}
+                    catalog={catalog}
+                    defaultCurrency={defaultCurrency}
+                    onCreateCustomCurrency={onCreateCustomCurrency}
+                    ariaLabel={t.txModal.newPersonCurrencyLabel}
+                  />
                 </div>
               ) : (
                 <Select
@@ -287,7 +295,7 @@ export function TransactionModal({
                       {(() => {
                         const found = people.find((p) => p.id === personId);
                         return found
-                          ? `${found.name} (${getCurrencySymbol(found.currency, lang)})`
+                          ? `${found.name} (${getCurrencySymbol(found.currency, lang, catalog)})`
                           : t.txModal.choosePersonPlaceholder;
                       })()}
                     </SelectValue>
@@ -295,7 +303,7 @@ export function TransactionModal({
                   <SelectContent>
                     {people.map((p) => (
                       <SelectItem key={p.id} value={p.id}>
-                        {p.name} ({getCurrencySymbol(p.currency, lang)})
+                        {p.name} ({getCurrencySymbol(p.currency, lang, catalog)})
                       </SelectItem>
                     ))}
                   </SelectContent>
@@ -307,7 +315,7 @@ export function TransactionModal({
           {/* Amount */}
           <div className="space-y-2">
             <Label htmlFor="tx-amount">
-              {t.txModal.amountLabel} ({getCurrencySymbol(activeCurrency, lang)}){' '}
+              {t.txModal.amountLabel} ({getCurrencySymbol(activeCurrency, lang, catalog)}){' '}
               <span className="text-destructive">*</span>
             </Label>
             <Input
@@ -324,6 +332,36 @@ export function TransactionModal({
               autoFocus
               className="h-12 text-xl font-bold font-mono-num"
             />
+            {canQuickFillBalance && (
+              <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setAmount(String(absCurrentBalance));
+                    setDirection(currentNetBalance > 0 ? 'received' : 'given');
+                  }}
+                  className="rounded-md border bg-muted/40 hover:bg-muted px-2.5 py-1 text-[11px] font-medium font-mono-num text-foreground transition-colors cursor-pointer"
+                >
+                  {t.txModal.quickFullBalance(
+                    formatAmount(absCurrentBalance, activeCurrency, lang, hideAmounts, catalog),
+                  )}
+                </button>
+                {halfCurrentBalance > 0 && halfCurrentBalance < absCurrentBalance && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setAmount(String(halfCurrentBalance));
+                      setDirection(currentNetBalance > 0 ? 'received' : 'given');
+                    }}
+                    className="rounded-md border bg-muted/40 hover:bg-muted px-2.5 py-1 text-[11px] font-medium font-mono-num text-muted-foreground hover:text-foreground transition-colors cursor-pointer"
+                  >
+                    {t.txModal.quickHalfBalance(
+                      formatAmount(halfCurrentBalance, activeCurrency, lang, hideAmounts, catalog),
+                    )}
+                  </button>
+                )}
+              </div>
+            )}
           </div>
 
           {/* Live Projected Balance Math Preview */}
@@ -379,6 +417,22 @@ export function TransactionModal({
                   : t.txModal.noteReceivedPlaceholder
               }
             />
+            <div className="flex flex-wrap items-center gap-1.5">
+              {quickNotes.map((preset) => (
+                <button
+                  key={preset}
+                  type="button"
+                  onClick={() => setNote(preset)}
+                  className={`rounded-md border px-2 py-1 text-[11px] transition-colors cursor-pointer ${
+                    note.trim() === preset
+                      ? 'border-foreground/40 bg-accent text-foreground font-medium'
+                      : 'bg-muted/30 text-muted-foreground hover:text-foreground hover:bg-muted/60'
+                  }`}
+                >
+                  {preset}
+                </button>
+              ))}
+            </div>
           </div>
 
           {/* Category & Payment Method */}
@@ -409,7 +463,11 @@ export function TransactionModal({
                 onValueChange={(val) => val && setPaymentMethod(val as PaymentMethod)}
               >
                 <SelectTrigger className="w-full h-10">
-                  <SelectValue>{t.paymentMethods[paymentMethod] ?? paymentMethod}</SelectValue>
+                  <SelectValue>
+                    {paymentMethod === 'mada'
+                      ? t.paymentMethods.debit_card
+                      : (t.paymentMethods[paymentMethod] ?? paymentMethod)}
+                  </SelectValue>
                 </SelectTrigger>
                 <SelectContent>
                   {PAYMENT_METHOD_KEYS.map((key) => (

@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512" fill="none">
+  <rect width="512" height="512" rx="112" fill="#0f172a" />
+  <rect x="28" y="28" width="456" height="456" rx="92" stroke="#1e293b" stroke-width="6" />
+
+  <!-- Ledger Card -->
+  <rect x="116" y="96" width="248" height="320" rx="28" fill="#1e293b" stroke="#334155" stroke-width="8" />
+  <rect x="136" y="116" width="208" height="280" rx="18" fill="#ffffff" />
+
+  <!-- Spine accent -->
+  <rect x="136" y="116" width="32" height="280" rx="8" fill="#0f172a" fill-opacity="0.08" />
+
+  <!-- Crisp Ledger Lines -->
+  <rect x="190" y="164" width="122" height="18" rx="9" fill="#0f172a" />
+  <rect x="190" y="206" width="88" height="14" rx="7" fill="#94a3b8" />
+  <rect x="190" y="246" width="114" height="14" rx="7" fill="#cbd5e1" />
+  <rect x="190" y="286" width="76" height="14" rx="7" fill="#cbd5e1" />
+
+  <!-- Emerald Verified Balance Badge -->
+  <circle cx="352" cy="352" r="76" fill="#0f172a" />
+  <circle cx="352" cy="352" r="64" fill="#10b981" />
+  <path
+    d="M324 353l19 19 37-39"
+    stroke="#ffffff"
+    stroke-width="16"
+    stroke-linecap="round"
+    stroke-linejoin="round"
+  />
+</svg>

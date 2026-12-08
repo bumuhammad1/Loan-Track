@@ -1,4 +1,25 @@
-import type { PaymentMethod, RelationKey, TransactionCategory } from '../types/ledger';
+import type {
+  ActivityAction,
+  PaymentMethod,
+  RelationKey,
+  TransactionCategory,
+} from '../types/ledger';
+
+function formatArabicCount(
+  n: number,
+  singular: string,
+  dual: string,
+  pluralFew: string,
+  singularAccusative: string,
+): string {
+  const abs = Math.abs(Math.trunc(n));
+  if (abs === 0) return `0 ${pluralFew}`;
+  if (abs === 1) return singular;
+  if (abs === 2) return dual;
+  const mod100 = abs % 100;
+  if (mod100 >= 3 && mod100 <= 10) return `${abs} ${pluralFew}`;
+  return `${abs} ${singularAccusative}`;
+}
 
 export interface LocaleMessages {
   langCode: 'ar' | 'en';
@@ -10,50 +31,52 @@ export interface LocaleMessages {
     title: string;
     subtitle: string;
     checkingAuth: string;
-    navPeople: string;
+    navHome: string;
+    navActivity: string;
+    navActivityShort: string;
     navReports: string;
     newOperation: string;
     shortOperation: string;
     toggleDark: string;
     toggleLight: string;
+    hideNumbersAria: string;
+    showNumbersAria: string;
     accountMenu: string;
     personalAccount: string;
-    copyMobileLink: string;
-    copyMobileLinkSuccess: string;
-    copyMobileLinkError: string;
+    localModeLabel: string;
+    localAccountSubtitle: string;
+    cloudModeLabel: string;
+    switchToGoogle: string;
+    leaveLocalMode: string;
+    aboutApp: string;
     reportsAndSettings: string;
     signOut: string;
+    offlineTitle: string;
+    offlineDesc: string;
+    retryConnection: string;
+    useLocalInstead: string;
+    checkingConnection: string;
   };
 
   auth: {
+    signInTitle: string;
+    signInSubtitle: string;
     tagline: string;
     heroTitle: string;
     heroDesc: string;
-    ctaIdle: string;
-    ctaLoading: string;
-    signInBtn: string;
-    signingInBtn: string;
+    googleBtn: string;
+    googleSigningInBtn: string;
+    googleHint: string;
+    dividerOr: string;
+    localBtn: string;
+    localHint: string;
     errPopupClosed: string;
     errPopupBlocked: string;
     errGeneric: string;
-    sampleHeader: string;
-    sampleName: string;
-    sampleNetLabel: string;
-    sampleNetAmount: string;
-    sampleRow1Title: string;
-    sampleRow1Sub: string;
-    sampleRow1Amt: string;
-    sampleRow1Bal: string;
-    sampleRow2Title: string;
-    sampleRow2Sub: string;
-    sampleRow2Amt: string;
-    sampleRow2Bal: string;
-    sampleRow3Title: string;
-    sampleRow3Sub: string;
-    sampleRow3Amt: string;
-    sampleRow3Bal: string;
-    sampleFooterLeft: string;
-    sampleFooterRight: string;
+    noDataNotice: string;
+    aboutLink: string;
+    aboutDialogTitle: string;
+    aboutCloseBtn: string;
     feat1Title: string;
     feat1Desc: string;
     feat2Title: string;
@@ -81,16 +104,18 @@ export interface LocaleMessages {
     peopleCount: (n: number) => string;
     txCount: (n: number) => string;
     multiCurrencyTag: (n: number) => string;
+    currencyClickHint: string;
+    activeCurrencyChip: (c: string) => string;
+    clearCurrencyFilter: string;
   };
 
   directory: {
     searchPlaceholder: string;
+    clearSearchAria: string;
     sortRecent: string;
     sortHighestOwed: string;
     sortHighestDebt: string;
     sortName: string;
-    cardsViewAria: string;
-    tableViewAria: string;
     addPerson: string;
     shortAddPerson: string;
     filterAll: string;
@@ -99,40 +124,44 @@ export interface LocaleMessages {
     filterSettled: string;
     filterOverdue: string;
     filterArchived: string;
+    attentionOverdue: (n: number) => string;
+    attentionDueSoon: (n: number) => string;
+    attentionViewOverdue: string;
     emptyTitle: string;
     emptyDesc: string;
     addFirstPerson: string;
     recordDirectOp: string;
     noMatches: string;
-    colPerson: string;
-    colStatus: string;
-    colOut: string;
-    colIn: string;
-    colNet: string;
-    colLastActivity: string;
-    colActions: string;
-    statusOverdue: string;
-    statusOwedToMe: string;
-    statusIOwe: string;
-    statusSettled: string;
     prefixForMe: string;
     prefixOnMe: string;
-    cardOwedToMe: string;
-    cardIOwe: string;
-    cardSettled: string;
     cardOutPrefix: string;
     cardInPrefix: string;
-    lastOpPrefix: string;
-    noOpsYet: string;
     overduePrefix: string;
     duePrefix: string;
-    viewStatement: string;
-    openCard: string;
-    actionGive: string;
-    actionReceive: string;
-    editCard: string;
-    cardOptionsAria: string;
     personFallback: string;
+    openDetailsAria: (name: string) => string;
+  };
+
+  currency: {
+    searchOrAddPlaceholder: string;
+    noMatchFound: string;
+    autoMatchedHint: (code: string, label: string) => string;
+    pinnedDefaultTag: string;
+    customTag: string;
+    addCustomBtn: string;
+    customFormTitle: string;
+    customCodeLabel: string;
+    customCodePlaceholder: string;
+    customNameArLabel: string;
+    customNameArPlaceholder: string;
+    customNameEnLabel: string;
+    customNameEnPlaceholder: string;
+    customSymbolLabel: string;
+    customSymbolPlaceholder: string;
+    saveCurrencyBtn: string;
+    cancelCurrencyBtn: string;
+    currencyAddedToast: (code: string, label: string) => string;
+    currencyErrInvalid: string;
   };
 
   personModal: {
@@ -146,6 +175,7 @@ export interface LocaleMessages {
     phoneHint: string;
     relationLabel: string;
     currencyLabel: string;
+    currencyLockedHint: string;
     dueDateLabel: string;
     notesLabel: string;
     notesPlaceholder: string;
@@ -197,19 +227,32 @@ export interface LocaleMessages {
     errSaveFailed: string;
     toastAdded: string;
     toastUpdated: string;
+    quickFullBalance: (amt: string) => string;
+    quickHalfBalance: (amt: string) => string;
+    quickNotesGiven: string[];
+    quickNotesReceived: string[];
   };
 
   detail: {
-    backToPeople: string;
+    backToHome: string;
     copyStatement: string;
     copyShort: string;
     copySuccess: string;
     copyError: string;
     whatsapp: string;
+    callPhone: string;
+    copyPhoneSuccess: string;
     moreOptionsAria: string;
     editPerson: string;
+    archivePerson: string;
+    unarchivePerson: string;
+    archiveSuccess: string;
+    unarchiveSuccess: string;
+    archiveError: string;
     exportCsv: string;
     printStatement: string;
+    printStatementHeader: string;
+    printDateLabel: string;
     settleAccount: string;
     deletePerson: string;
     statusOwedToMe: string;
@@ -217,12 +260,16 @@ export interface LocaleMessages {
     statusSettled: string;
     totalGivenLabel: string;
     totalReceivedLabel: string;
+    repaymentProgress: (pctLabel: string, paid: string, total: string) => string;
     btnGive: string;
     btnReceive: string;
     settlePrompt: string;
     settleLink: string;
     ledgerTitle: (name: string) => string;
     ledgerDesc: string;
+    filterAll: string;
+    filterOut: string;
+    filterIn: string;
     searchPlaceholder: string;
     emptyTitle: (name: string) => string;
     emptyDesc: string;
@@ -247,7 +294,7 @@ export interface LocaleMessages {
     settleError: string;
     deletePersonTitle: (name: string) => string;
     deletePersonDesc: (count: number) => string;
-    deleteForever: string;
+    deleteConfirmBtn: string;
     deleting: string;
     deletePersonSuccess: (name: string) => string;
     deletePersonError: string;
@@ -260,14 +307,59 @@ export interface LocaleMessages {
     cancel: string;
   };
 
+  activity: {
+    pageTitle: string;
+    pageDesc: string;
+    tabTrash: string;
+    tabRecent: string;
+    trashTitle: string;
+    trashDesc: string;
+    emptyTrashBtn: string;
+    emptyTrashConfirmTitle: string;
+    emptyTrashConfirmDesc: (n: number) => string;
+    emptyTrashSuccess: string;
+    noTrash: string;
+    restoreBtn: string;
+    restoringBtn: string;
+    restoreSuccess: string;
+    restoreError: string;
+    deletePermanentBtn: string;
+    deletePermanentConfirmTitle: string;
+    deletePermanentConfirmDesc: string;
+    deletePermanentSuccess: string;
+    toastUndoAction: string;
+    deletedPersonTag: string;
+    deletedTxTag: string;
+    deletedAtPrefix: string;
+    linkedOpsCount: (n: number) => string;
+    recentTitle: string;
+    recentDesc: string;
+    noActivity: string;
+    clearLogsBtn: string;
+    clearLogsConfirmTitle: string;
+    clearLogsConfirmDesc: (n: number) => string;
+    clearLogsSuccess: string;
+    bulkActionError: string;
+    actionLabels: Record<ActivityAction, string>;
+  };
+
   reports: {
     syncTitle: string;
     syncDescPrefix: string;
     syncDescSuffix: string;
-    copyAppUrl: string;
-    copyAppUrlSuccess: string;
+    localSyncTitle: string;
+    localSyncDesc: string;
     exportAllCsv: string;
     exportAllCsvSuccess: string;
+    exportJsonBtn: string;
+    exportJsonSuccess: string;
+    importJsonBtn: string;
+    importJsonSuccess: (peopleCount: number, txCount: number) => string;
+    importJsonError: string;
+    importJsonConfirmTitle: string;
+    importJsonConfirmDesc: (peopleCount: number, txCount: number) => string;
+    importJsonConfirmBtn: string;
+    importingJsonBtn: string;
     defaultCurrencyTitle: string;
     defaultCurrencyDesc: string;
     defaultCurrencyUpdated: string;
@@ -293,6 +385,8 @@ export interface LocaleMessages {
     globalFeedTitle: string;
     globalFeedDesc: string;
     globalSearchPlaceholder: string;
+    allCurrenciesFilter: string;
+    allDirectionsFilter: string;
     noFeedMatches: string;
     deletedPerson: string;
     colPerson: string;
@@ -302,8 +396,29 @@ export interface LocaleMessages {
     colAmount: string;
   };
 
+  migration: {
+    title: string;
+    desc: (peopleCount: number, txCount: number) => string;
+    importBtn: string;
+    importingBtn: string;
+    skipBtn: string;
+    successToast: (peopleCount: number, txCount: number) => string;
+    errorToast: string;
+  };
+
+  pwa: {
+    installBtn: string;
+    installShort: string;
+    iosInstallBtn: string;
+    iosTitle: string;
+    iosStep1: string;
+    iosStep2: string;
+    closeBtn: string;
+    offlineBanner: string;
+  };
+
   categories: Record<TransactionCategory, string>;
-  paymentMethods: Record<PaymentMethod, string>;
+  paymentMethods: Record<Exclude<PaymentMethod, 'mada'>, string>;
   relations: Record<RelationKey, string>;
 
   whatsapp: {
@@ -346,171 +461,191 @@ export const arMessages: LocaleMessages = {
 
   app: {
     title: 'دفتر القروض',
-    subtitle: 'سجل شخصي للديون والقروض بعملات متعددة',
-    checkingAuth: 'جاري التحقق من الحساب...',
-    navPeople: 'الأشخاص والبطاقات',
+    subtitle: 'سجل شخصي دقيق للديون والقروض بعملات متعددة',
+    checkingAuth: 'جارٍ التحقق من حالة الحساب...',
+    navHome: 'الرئيسية',
+    navActivity: 'الأنشطة والمحذوفات',
+    navActivityShort: 'الأنشطة',
     navReports: 'التقارير والمزامنة',
     newOperation: 'عملية جديدة',
     shortOperation: 'عملية',
     toggleDark: 'تفعيل الوضع الداكن',
     toggleLight: 'تفعيل الوضع الفاتح',
+    hideNumbersAria: 'إخفاء الأرقام المالية',
+    showNumbersAria: 'إظهار الأرقام المالية',
     accountMenu: 'قائمة الحساب',
-    personalAccount: 'حسابك الشخصي',
-    copyMobileLink: 'نسخ رابط الموقع للجوال',
-    copyMobileLinkSuccess: 'تم نسخ رابط الموقع لفتحه من الجوال',
-    copyMobileLinkError: 'تعذّر نسخ الرابط',
+    personalAccount: 'الحساب الشخصي',
+    localModeLabel: 'الوضع المحلي',
+    localAccountSubtitle: 'محفوظ على هذا الجهاز فقط',
+    cloudModeLabel: 'مرتبط بحساب Google',
+    switchToGoogle: 'ربط الحساب بسحابة Google',
+    leaveLocalMode: 'العودة إلى شاشة الدخول',
+    aboutApp: 'النبذة التعريفية',
     reportsAndSettings: 'التقارير والإعدادات',
     signOut: 'تسجيل الخروج',
+    offlineTitle: 'لا يوجد اتصال بالشبكة',
+    offlineDesc:
+      'تم إخفاء جميع البيانات السحابية لعدم توفر اتصال بالإنترنت حالياً. أعد الاتصال لاستعراض السجل أو انتقل إلى الاستخدام المحلي.',
+    retryConnection: 'إعادة المحاولة',
+    useLocalInstead: 'استخدام الوضع المحلي',
+    checkingConnection: 'جارٍ التحقق من الاتصال...',
   },
 
   auth: {
-    tagline: 'سجل ديون شخصي · كشف بنكي لكل شخص · عملات متعددة',
-    heroTitle: 'بطاقة بنكية مستقلة لكل شخص، وحساب دقيق لكل عملة ومبلغ',
+    signInTitle: 'تسجيل الدخول',
+    signInSubtitle: 'اختر المزامنة السحابية عبر Google أو البدء محلياً على هذا الجهاز',
+    tagline: 'سجل شخصي · كشف تفصيلي · عملات عالمية',
+    heroTitle: 'دفتر قروضك وديونك، بوضوح تام.',
     heroDesc:
-      'تتبع المبالغ الخارجة منك (أعطيته) والداخلة إليك (أعطاني) بأي عملة تختارها مع سبب كل عملية، وافتح دفترك من أي جوال في العالم عبر بريدك.',
-    ctaIdle: 'تسجيل الدخول وربط الإيميل',
-    ctaLoading: 'جاري الربط بحسابك...',
-    signInBtn: 'دخول بحساب Google',
-    signingInBtn: 'جاري الدخول...',
-    errPopupClosed: 'تم إغلاق نافذة تسجيل الدخول قبل الإتمام.',
-    errPopupBlocked: 'المتصفح منع النافذة المنبثقة. يرجى السماح بالنوافذ المنبثقة ثم المحاولة مجدداً.',
-    errGeneric: 'تعذّر تسجيل الدخول بحساب Google. حاول مرة أخرى.',
-    sampleHeader: 'كشف حساب شخص',
-    sampleName: 'أحمد خالد',
-    sampleNetLabel: 'الصافي لي عنده',
-    sampleNetAmount: '$600',
-    sampleRow1Title: 'أعطيته · سلفة صيانة',
-    sampleRow1Sub: 'خروج منك · تحويل بنكي',
-    sampleRow1Amt: '$300',
-    sampleRow1Bal: 'الرصيد: لي $600',
-    sampleRow2Title: 'أعطاني · دفعة مستردة',
-    sampleRow2Sub: 'دخول إليك · كاش',
-    sampleRow2Amt: '$200',
-    sampleRow2Bal: 'الرصيد: لي $300',
-    sampleRow3Title: 'أعطيته · قرض شخصي',
-    sampleRow3Sub: 'خروج منك · تحويل بنكي',
-    sampleRow3Amt: '$500',
-    sampleRow3Bal: 'الرصيد: لي $500',
-    sampleFooterLeft: 'بياناتك محمية بحسابك',
-    sampleFooterRight: 'مزامنة فورية بين الأجهزة',
-    feat1Title: 'كشف بنكي لكل شخص',
-    feat1Desc: 'عند فتح بطاقة الشخص تظهر عملياته فقط مع توضيح الصادر والوارد والرصيد بعد كل حركة.',
-    feat2Title: 'مربوط ببريدك السحابي',
-    feat2Desc: 'سجل الدخول من أي مكان في العالم بنفس بريد Google لتصل لكل حساباتك لحظياً.',
-    feat3Title: 'متعدد العملات واللغات',
-    feat3Desc: 'اختر العملة المناسبة لكل شخص وأرقام الجوال الدولية مع مشاركة الكشف عبر واتساب.',
+      'رتّب كل مبلغ صادر أو وارد في بطاقة مستقلة لكل شخص، مع كشف حساب متراكم ورصيد دقيق بأي عملة.',
+    googleBtn: 'الدخول بحساب Google',
+    googleSigningInBtn: 'جارٍ تسجيل الدخول...',
+    googleHint: 'مزامنة تلقائية عبر حسابك السحابي',
+    dividerOr: 'أو',
+    localBtn: 'الاستخدام المحلي على هذا الجهاز',
+    localHint: 'حفظ مباشر على هذا المتصفح فقط',
+    errPopupClosed: 'أُغلقت نافذة تسجيل الدخول قبل إتمام العملية.',
+    errPopupBlocked: 'حظر المتصفح النافذة المنبثقة. يُرجى السماح بالنوافذ المنبثقة ثم المحاولة مجدداً.',
+    errGeneric: 'تعذّر تسجيل الدخول بحساب Google. يُرجى المحاولة مرة أخرى.',
+    noDataNotice: 'لا تُعرض أي بيانات إلا بعد اختيار طريقة الدخول.',
+    aboutLink: 'النبذة التعريفية عن التطبيق',
+    aboutDialogTitle: 'النبذة التعريفية',
+    aboutCloseBtn: 'إغلاق',
+    feat1Title: 'واجهة رئيسية هادئة',
+    feat1Desc: 'تُعرض الأسماء فقط في القائمة، وعند فتح أي شخص يظهر الكشف التفصيلي كاملاً.',
+    feat2Title: 'أمان من الحذف العرضي',
+    feat2Desc: 'سلة محذوفات كاملة مع زر تراجع فوري وسجل أنشطة يوثّق كل حركة.',
+    feat3Title: 'عملات عالمية وخصوصية',
+    feat3Desc: 'دعم جميع العملات وإضافتها يدوياً، مع زر إخفاء الأرقام بنمط (*.**) ونسخ احتياطي JSON.',
   },
 
   kpi: {
     overviewTitle: 'ملخص الأرصدة',
-    owedToMeTitle: 'الباقي يدفعون لي',
-    iOweTitle: 'الإجمالي اللي بدفع',
+    owedToMeTitle: 'إجمالي الرصيد عند الغير',
+    iOweTitle: 'إجمالي الرصيد للناس عندي',
     netBalanceTitle: 'صافي الرصيد',
     cashflowTitle: 'حركة السيولة',
-    owedShort: 'يدفعون لي',
-    oweShort: 'بدفع لهم',
+    owedShort: 'عند الغير (لي)',
+    oweShort: 'للناس عندي (عليّ)',
     netShort: 'الصافي',
-    countAt: (n) => `عند ${n} ${n === 1 ? 'شخص' : 'أشخاص'}`,
-    countTo: (n) => `لـ ${n} ${n === 1 ? 'شخص' : 'أشخاص'}`,
+    countAt: (n) => `لدى ${formatArabicCount(n, 'شخص واحد', 'شخصين', 'أشخاص', 'شخصاً')}`,
+    countTo: (n) => `لـ ${formatArabicCount(n, 'شخص واحد', 'شخصين', 'أشخاص', 'شخصاً')}`,
     netForMe: 'الصافي لصالحك',
     netOnMe: 'الصافي عليك',
     netBalanced: 'الحسابات متوازنة',
-    outLabel: 'خروج (أعطيته)',
-    inLabel: 'دخول (أعطاني)',
-    peopleCount: (n) => `${n} ${n === 1 ? 'شخص' : 'أشخاص'}`,
-    txCount: (n) => `${n} عملية`,
-    multiCurrencyTag: (n) => `${n} عملات`,
+    outLabel: 'صادر (أعطيته)',
+    inLabel: 'وارد (أعطاني)',
+    peopleCount: (n) => formatArabicCount(n, 'شخص واحد', 'شخصان', 'أشخاص', 'شخصاً'),
+    txCount: (n) => formatArabicCount(n, 'عملية واحدة', 'عمليتان', 'عمليات', 'عملية'),
+    multiCurrencyTag: (n) => formatArabicCount(n, 'عملة واحدة', 'عملتان', 'عملات', 'عملة'),
+    currencyClickHint: 'اضغط على العملة للتصفية',
+    activeCurrencyChip: (c) => `العملة: ${c}`,
+    clearCurrencyFilter: 'عرض جميع العملات',
   },
 
   directory: {
-    searchPlaceholder: 'ابحث بالاسم، الجوال، أو سبب القرض...',
+    searchPlaceholder: 'ابحث بالاسم، رقم الجوال، أو سبب العملية...',
+    clearSearchAria: 'مسح نص البحث',
     sortRecent: 'الأحدث نشاطاً',
-    sortHighestOwed: 'الأعلى مبلغاً لي',
-    sortHighestDebt: 'الأعلى مبلغاً علي',
-    sortName: 'الاسم أبجدياً',
-    cardsViewAria: 'عرض البطاقات',
-    tableViewAria: 'عرض الجدول',
+    sortHighestOwed: 'الأعلى رصيداً لي',
+    sortHighestDebt: 'الأعلى رصيداً عليّ',
+    sortName: 'الترتيب الأبجدي',
     addPerson: 'إضافة شخص',
     shortAddPerson: 'شخص',
     filterAll: 'الكل',
     filterOwedToMe: 'لي عندهم',
-    filterIOwe: 'علي لهم',
+    filterIOwe: 'عليّ لهم',
     filterSettled: 'مصفّى',
     filterOverdue: 'متأخر',
     filterArchived: 'المؤرشفة',
-    emptyTitle: 'ابدأ بفتح أول بطاقة شخص',
+    attentionOverdue: (n) =>
+      n === 1
+        ? 'حساب واحد متأخر عن موعد السداد'
+        : n === 2
+          ? 'حسابان متأخران عن موعد السداد'
+          : `${formatArabicCount(n, 'حساب واحد', 'حسابان', 'حسابات', 'حساباً')} متأخرة عن موعد السداد`,
+    attentionDueSoon: (n) =>
+      n === 1
+        ? 'حساب واحد يستحق خلال 7 أيام'
+        : n === 2
+          ? 'حسابان يستحقان خلال 7 أيام'
+          : `${formatArabicCount(n, 'حساب واحد', 'حسابان', 'حسابات', 'حساباً')} تستحق خلال 7 أيام`,
+    attentionViewOverdue: 'عرض المتأخر',
+    emptyTitle: 'ابدأ بإضافة أول بطاقة شخص',
     emptyDesc:
-      'أنشئ بطاقة لكل شخص بالعملة التي تختارها، وسجّل أي مبلغ يخرج منك أو يدخل إليك مع كتابة السبب ليحسب لك الموقع الصافي تلقائياً.',
+      'أنشئ بطاقة لكل شخص بالعملة المناسبة، وسجّل أي مبلغ صادر أو وارد مع بيان السبب ليُحسب الرصيد تلقائياً.',
     addFirstPerson: 'إضافة أول شخص',
     recordDirectOp: 'تسجيل عملية مباشرة',
     noMatches: 'لا توجد بطاقات تطابق التصفية أو البحث الحالي.',
-    colPerson: 'الشخص',
-    colStatus: 'الحالة',
-    colOut: 'خروج (أعطيته)',
-    colIn: 'دخول (أعطاني)',
-    colNet: 'الصافي المتبقي',
-    colLastActivity: 'آخر عملية',
-    colActions: 'إجراءات',
-    statusOverdue: 'متأخر عن السداد',
-    statusOwedToMe: 'مستحق لي',
-    statusIOwe: 'مستحق له',
-    statusSettled: 'مصفّى',
     prefixForMe: 'لي ',
-    prefixOnMe: 'علي ',
-    cardOwedToMe: 'مستحق لي عنده',
-    cardIOwe: 'مستحق له عندي',
-    cardSettled: 'الحساب مصفّى',
-    cardOutPrefix: 'خروج',
-    cardInPrefix: 'دخول',
-    lastOpPrefix: 'آخر عملية:',
-    noOpsYet: 'لا توجد عمليات مسجلة بعد',
+    prefixOnMe: 'عليّ ',
+    cardOutPrefix: 'صادر',
+    cardInPrefix: 'وارد',
     overduePrefix: 'متأخر: ',
     duePrefix: 'السداد: ',
-    viewStatement: 'كشف الحساب',
-    openCard: 'فتح البطاقة',
-    actionGive: 'خروج · أنا أعطيته',
-    actionReceive: 'دخول · هو أعطاني',
-    editCard: 'تعديل البطاقة',
-    cardOptionsAria: 'خيارات البطاقة',
-    personFallback: 'شخص',
+    personFallback: 'جهة اتصال',
+    openDetailsAria: (name) => `فتح تفاصيل ${name}`,
+  },
+
+  currency: {
+    searchOrAddPlaceholder: 'ابحث بالاسم أو الرمز (مثلاً: الروبية الباكستانية أو PKR)...',
+    noMatchFound: 'لم يُعثر على عملة مطابقة؛ يمكنك إضافتها يدوياً.',
+    autoMatchedHint: (code, label) => `مطابقة تلقائية: ${code} · ${label}`,
+    pinnedDefaultTag: 'الافتراضية',
+    customTag: 'مضافة يدوياً',
+    addCustomBtn: 'إضافة عملة يدوياً',
+    customFormTitle: 'إضافة عملة جديدة يدوياً',
+    customCodeLabel: 'رمز العملة (مثل PKR)',
+    customCodePlaceholder: 'PKR',
+    customNameArLabel: 'اسم العملة بالعربية',
+    customNameArPlaceholder: 'الروبية الباكستانية',
+    customNameEnLabel: 'اسم العملة بالإنجليزية',
+    customNameEnPlaceholder: 'Pakistani Rupee',
+    customSymbolLabel: 'الرمز المختصر',
+    customSymbolPlaceholder: '₨',
+    saveCurrencyBtn: 'اعتماد العملة',
+    cancelCurrencyBtn: 'إلغاء',
+    currencyAddedToast: (code, label) => `تم اعتماد العملة ${label} (${code})`,
+    currencyErrInvalid: 'يُرجى إدخال رمز عملة صحيح من حرفين إلى 10 أحرف إنجليزية.',
   },
 
   personModal: {
     addTitle: 'إضافة بطاقة شخص جديد',
-    editTitle: 'تعديل بطاقة الشخص',
-    desc: 'أنشئ بطاقة حساب مستقلة بالعملة التي تختارها لحفظ جميع العمليات والملاحظات الخاصة بهذا الشخص.',
+    editTitle: 'تعديل بيانات الشخص',
+    desc: 'أنشئ بطاقة حساب مستقلة بالعملة المختارة لحفظ جميع العمليات والملاحظات الخاصة بهذا الشخص.',
     nameLabel: 'اسم الشخص',
     namePlaceholder: 'اكتب اسم الشخص...',
     phoneLabel: 'رقم الجوال الدولي (لواتساب)',
-    phonePlaceholder: '+1 555 123 4567',
-    phoneHint: 'أدخل الرقم مع رمز الدولة لفتح واتساب مباشرة',
+    phonePlaceholder: '+1 202 555 0143',
+    phoneHint: 'أدخل الرقم مسبوقاً برمز الدولة لفتح واتساب مباشرة',
     relationLabel: 'العلاقة / الصفة',
     currencyLabel: 'العملة',
+    currencyLockedHint: 'لا يمكن تغيير العملة بعد تسجيل عمليات على هذه البطاقة حفاظاً على دقة الحسابات.',
     dueDateLabel: 'موعد السداد المتوقع',
     notesLabel: 'ملاحظات عامة عن الحساب',
     notesPlaceholder: 'مثال: حساب مشترك أو قرض شخصي...',
-    archiveLabel: 'أرشفة هذه البطاقة (إخفاؤها من القائمة النشطة)',
+    archiveLabel: 'أرشفة هذه البطاقة وإخفاؤها من القائمة النشطة',
     cancel: 'إلغاء',
-    saving: 'جاري الحفظ...',
+    saving: 'جارٍ الحفظ...',
     saveChanges: 'حفظ التعديلات',
     createCard: 'إنشاء البطاقة',
-    errNameRequired: 'يرجى كتابة اسم الشخص.',
-    errSaveFailed: 'تعذّر حفظ بيانات الشخص. يرجى المحاولة مرة أخرى.',
+    errNameRequired: 'يُرجى إدخال اسم الشخص.',
+    errSaveFailed: 'تعذّر حفظ بيانات الشخص. يُرجى المحاولة مجدداً.',
     toastCreated: 'تم إنشاء بطاقة الشخص بنجاح',
-    toastUpdated: 'تم تحديث بطاقة الشخص',
+    toastUpdated: 'تم تحديث بيانات الشخص',
   },
 
   txModal: {
     addTitle: 'تسجيل عملية مالية',
     editTitle: 'تعديل العملية المالية',
-    desc: 'اختر حركة المبلغ (أعطيته أو أعطاني) مع كتابة السبب ليتم تحديث الرصيد تلقائياً.',
+    desc: 'حدد اتجاه المبلغ (صادر أو وارد) واكتب السبب ليُحدَّث الرصيد تلقائياً.',
     directionLabel: 'نوع الحركة',
-    giveTitle: 'خروج · أعطيته',
-    giveHint: 'يزيد حسابه لك (أو يسدد دينك له)',
-    receiveTitle: 'دخول · أعطاني',
-    receiveHint: 'يُخصم من حسابه (أو يزيد دينك له)',
+    giveTitle: 'صادر · أعطيته',
+    giveHint: 'يزيد المستحق لك (أو يسدد ما عليك له)',
+    receiveTitle: 'وارد · أعطاني',
+    receiveHint: 'يُنقص المستحق لك (أو يزيد ما عليك له)',
     personLabel: 'الشخص',
-    selectRegistered: 'اختيار شخص مسجل',
+    selectRegistered: 'اختيار شخص مسجّل',
     addNewPerson: 'إضافة شخص جديد',
     newPersonPlaceholder: 'اكتب اسم الشخص الجديد...',
     newPersonCurrencyLabel: 'عملة الشخص الجديد',
@@ -518,106 +653,186 @@ export const arMessages: LocaleMessages = {
     amountLabel: 'المبلغ',
     currentBalance: 'الرصيد الحالي',
     projectedBalance: 'الرصيد بعد العملية',
-    noteGivenLabel: 'ملاحظة: ليش عطيته؟',
-    noteReceivedLabel: 'ملاحظة: ليش أعطاني؟',
+    noteGivenLabel: 'سبب المبلغ الممنوح',
+    noteReceivedLabel: 'سبب المبلغ المستلم',
     noteGivenPlaceholder: 'مثال: سلفة صيانة، فاتورة، أو مصاريف...',
-    noteReceivedPlaceholder: 'مثال: رد جزء من القرض السابق، أو سلفة أخذتها منه...',
+    noteReceivedPlaceholder: 'مثال: دفعة مستردة، سداد جزئي، أو أمانة...',
     categoryLabel: 'التصنيف',
     paymentMethodLabel: 'وسيلة التحويل / الدفع',
-    occurredAtLabel: 'تاريخ ووقت العملية',
+    occurredAtLabel: 'تاريخ العملية ووقتها',
     dueDateLabel: 'موعد السداد (اختياري)',
     cancel: 'إلغاء',
-    saving: 'جاري الحفظ...',
+    saving: 'جارٍ الحفظ...',
     updateBtn: 'تحديث العملية',
     confirmBtn: 'تأكيد العملية',
-    errInvalidAmount: 'يرجى إدخال مبلغ صحيح أكبر من صفر.',
+    errInvalidAmount: 'يُرجى إدخال مبلغ صحيح أكبر من صفر.',
     errMaxAmount: 'المبلغ يتجاوز الحد الأقصى المسموح به.',
-    errPersonRequired: 'يرجى اختيار الشخص أو كتابة اسم شخص جديد.',
+    errPersonRequired: 'يُرجى اختيار الشخص أو كتابة اسم شخص جديد.',
     errQuickPersonFailed: 'تعذّر إضافة الشخص الجديد.',
-    errSaveFailed: 'تعذّر تسجيل العملية. تأكد من اتصالك بالإنترنت وحاول مجدداً.',
+    errSaveFailed: 'تعذّر تسجيل العملية. يُرجى التحقق من الاتصال والمحاولة مجدداً.',
     toastAdded: 'تم تسجيل العملية وتحديث الرصيد',
     toastUpdated: 'تم تحديث العملية المالية',
+    quickFullBalance: (amt) => `كامل المتبقي (${amt})`,
+    quickHalfBalance: (amt) => `نصف المبلغ (${amt})`,
+    quickNotesGiven: ['قرض شخصي', 'سلفة طارئة', 'سداد فاتورة / طلب', 'تصفية رصيد'],
+    quickNotesReceived: ['دفعة مستردة', 'سداد جزئي', 'تصفية الحساب بالكامل', 'سلفة مستلمة'],
   },
 
   detail: {
-    backToPeople: 'الأشخاص',
+    backToHome: 'الرئيسية',
     copyStatement: 'نسخ الكشف',
     copyShort: 'نسخ',
     copySuccess: 'تم نسخ كشف الحساب إلى الحافظة',
     copyError: 'تعذّر نسخ كشف الحساب',
     whatsapp: 'واتساب',
+    callPhone: 'اتصال',
+    copyPhoneSuccess: 'تم نسخ رقم الجوال',
     moreOptionsAria: 'المزيد من الخيارات',
     editPerson: 'تعديل بيانات الشخص',
+    archivePerson: 'أرشفة البطاقة',
+    unarchivePerson: 'إلغاء الأرشفة',
+    archiveSuccess: 'تمت أرشفة البطاقة',
+    unarchiveSuccess: 'تمت استعادة البطاقة إلى القائمة النشطة',
+    archiveError: 'تعذّر تحديث حالة الأرشفة',
     exportCsv: 'تصدير CSV / Excel',
     printStatement: 'طباعة كشف الحساب',
+    printStatementHeader: 'كشف حساب شخصي موثّق',
+    printDateLabel: 'تاريخ الطباعة',
     settleAccount: 'تصفية الحساب بالكامل',
     deletePerson: 'حذف بطاقة الشخص',
-    statusOwedToMe: 'مستحق لي عنده (يدفع لي)',
-    statusIOwe: 'مستحق له عندي (أنا أدفع)',
+    statusOwedToMe: 'مستحق لي عنده',
+    statusIOwe: 'مستحق له عندي',
     statusSettled: 'الحساب مصفّى بالكامل',
-    totalGivenLabel: 'إجمالي ما أعطيته (خروج)',
-    totalReceivedLabel: 'إجمالي ما أعطاني (دخول)',
-    btnGive: 'خروج · أعطيته',
-    btnReceive: 'دخول · أعطاني',
-    settlePrompt: 'هل تم سداد المبلغ المتبقي بالكامل؟',
+    totalGivenLabel: 'إجمالي ما أعطيته (صادر)',
+    totalReceivedLabel: 'إجمالي ما أعطاني (وارد)',
+    repaymentProgress: (pctLabel, paid, total) => `نسبة السداد ${pctLabel} (${paid} من ${total})`,
+    btnGive: 'صادر · أعطيته',
+    btnReceive: 'وارد · أعطاني',
+    settlePrompt: 'هل سُدِّد المبلغ المتبقي بالكامل؟',
     settleLink: 'تصفية الحساب',
-    ledgerTitle: (name) => `كشف حساب ${name} فقط`,
+    ledgerTitle: (name) => `كشف حساب ${name}`,
     ledgerDesc: 'جميع العمليات مرتبة مع الرصيد المتبقي بعد كل حركة',
-    searchPlaceholder: 'بحث في الملاحظات أو المبلغ...',
+    filterAll: 'الكل',
+    filterOut: 'صادر فقط',
+    filterIn: 'وارد فقط',
+    searchPlaceholder: 'ابحث في الملاحظات أو المبلغ...',
     emptyTitle: (name) => `لا توجد عمليات مسجلة مع ${name} حتى الآن`,
-    emptyDesc: 'سجّل أول مبلغ أعطيته له أو استلمته منه مع كتابة السبب.',
-    noSearchMatch: (q) => `لا توجد عمليات تطابق البحث "${q}"`,
+    emptyDesc: 'سجّل أول مبلغ منحته أو استلمته مع بيان السبب.',
+    noSearchMatch: (q) => `لا توجد عمليات تطابق عبارة البحث "${q}"`,
     colOpAndReason: 'العملية والسبب',
     colDateAndMethod: 'التاريخ والوسيلة',
-    colOut: 'خروج (أعطيته)',
-    colIn: 'دخول (أعطاني)',
+    colOut: 'صادر (أعطيته)',
+    colIn: 'وارد (أعطاني)',
     colRemaining: 'الرصيد المتبقي',
     colActions: 'إجراءات',
-    noNote: 'بدون ملاحظة',
+    noNote: 'دون ملاحظة',
     balForMe: 'لي',
-    balOnMe: 'علي',
+    balOnMe: 'عليّ',
     balSettled: 'مصفّى',
     editBtn: 'تعديل',
     deleteBtn: 'حذف',
     settleDialogTitle: (name) => `تصفية حساب ${name}`,
     settleDialogDesc: (amt) =>
-      `سيتم تسجيل عملية سداد تلقائية بقيمة ${amt} ليصبح صافي الحساب صفراً.`,
+      `ستُسجَّل عملية سداد تلقائية بقيمة ${amt} ليصبح صافي الحساب صفراً.`,
     confirmSettle: 'تأكيد التصفية',
-    settling: 'جاري التصفية...',
+    settling: 'جارٍ التصفية...',
     settleSuccess: (name) => `تمت تصفية حساب ${name} بالكامل`,
-    settleError: 'تعذّر تصفية الحساب. حاول مرة أخرى.',
+    settleError: 'تعذّر تصفية الحساب. يُرجى المحاولة مجدداً.',
     deletePersonTitle: (name) => `حذف بطاقة ${name}؟`,
     deletePersonDesc: (count) =>
-      `هذا الإجراء نهائي ولا يمكن التراجع عنه، وسيتم حذف البطاقة وجميع العمليات المسجلة لها (${count} عملية).`,
-    deleteForever: 'حذف نهائي',
-    deleting: 'جاري الحذف...',
-    deletePersonSuccess: (name) => `تم حذف بطاقة ${name}`,
-    deletePersonError: 'تعذّر حذف بطاقة الشخص. حاول مرة أخرى.',
+      `ستُنقل البطاقة وجميع عملياتها (${formatArabicCount(count, 'عملية واحدة', 'عمليتان', 'عمليات', 'عملية')}) إلى سجل المحذوفات حيث يمكنك استعادتها لاحقاً.`,
+    deleteConfirmBtn: 'نقل إلى المحذوفات',
+    deleting: 'جارٍ النقل...',
+    deletePersonSuccess: (name) => `نُقلت بطاقة ${name} إلى سجل المحذوفات`,
+    deletePersonError: 'تعذّر حذف بطاقة الشخص. يُرجى المحاولة مجدداً.',
     deleteTxTitle: 'حذف هذه العملية؟',
-    deleteTxDesc: 'سيتم حذف العملية وإعادة احتساب الرصيد المتبقي تلقائياً.',
+    deleteTxDesc: 'ستُنقل العملية إلى سجل المحذوفات مع إعادة احتساب الرصيد المتبقي تلقائياً.',
     deleteTxBtn: 'حذف العملية',
-    deleteTxSuccess: 'تم حذف العملية وتحديث الرصيد',
-    deleteTxError: 'تعذّر حذف العملية. حاول مرة أخرى.',
+    deleteTxSuccess: 'نُقلت العملية إلى سجل المحذوفات وحُدِّث الرصيد',
+    deleteTxError: 'تعذّر حذف العملية. يُرجى المحاولة مجدداً.',
     archivedTag: 'مؤرشف',
     cancel: 'إلغاء',
   },
 
+  activity: {
+    pageTitle: 'الأنشطة والمحذوفات',
+    pageDesc: 'استعرض جميع العمليات والبطاقات الممسوحة مع إمكانية التراجع، وتابع سجل الأنشطة الأخيرة.',
+    tabTrash: 'المحذوفات',
+    tabRecent: 'الأنشطة الأخيرة',
+    trashTitle: 'العمليات والبطاقات الممسوحة',
+    trashDesc: 'يمكنك التراجع عن المسح واستعادة أي عملية أو بطاقة شخص إلى مكانها السابق.',
+    emptyTrashBtn: 'إفراغ المحذوفات',
+    emptyTrashConfirmTitle: 'إفراغ سجل المحذوفات نهائياً؟',
+    emptyTrashConfirmDesc: (n) =>
+      `سيُحذف ${formatArabicCount(n, 'عنصر واحد', 'عنصران', 'عناصر', 'عنصراً')} نهائياً ولن تتمكن من التراجع أو استعادتها لاحقاً.`,
+    emptyTrashSuccess: 'تم إفراغ سجل المحذوفات نهائياً',
+    noTrash: 'لا توجد عمليات أو بطاقات ممسوحة حالياً.',
+    restoreBtn: 'تراجع عن المسح',
+    restoringBtn: 'جارٍ الاستعادة...',
+    restoreSuccess: 'تم التراجع عن المسح واستعادة البيانات بنجاح',
+    restoreError: 'تعذّرت استعادة العنصر المحذوف.',
+    deletePermanentBtn: 'حذف نهائي',
+    deletePermanentConfirmTitle: 'حذف العنصر نهائياً؟',
+    deletePermanentConfirmDesc: 'سيُزال هذا العنصر نهائياً من سلة المحذوفات ولا يمكن استعادته بعد ذلك.',
+    deletePermanentSuccess: 'تم الحذف نهائياً من السجل',
+    toastUndoAction: 'تراجع',
+    deletedPersonTag: 'بطاقة شخص ممسوحة',
+    deletedTxTag: 'عملية ممسوحة',
+    deletedAtPrefix: 'تاريخ المسح:',
+    linkedOpsCount: (n) =>
+      `تتضمن ${formatArabicCount(n, 'عملية واحدة', 'عمليتين', 'عمليات', 'عملية')}`,
+    recentTitle: 'سجل الأنشطة الأخيرة',
+    recentDesc: 'توثيق زمني لجميع الإجراءات من إضافة وتعديل وحذف واستعادة وتصفية.',
+    noActivity: 'لا توجد أنشطة مسجلة حتى الآن.',
+    clearLogsBtn: 'مسح السجل',
+    clearLogsConfirmTitle: 'مسح سجل الأنشطة الأخيرة؟',
+    clearLogsConfirmDesc: (n) =>
+      `سيُمسح ${formatArabicCount(n, 'سجل نشاط واحد', 'سجلّا نشاط', 'سجلات أنشطة', 'سجل نشاط')} من القائمة نهائياً دون التأثير على أرصدة الأشخاص.`,
+    clearLogsSuccess: 'تم مسح سجل الأنشطة الأخيرة',
+    bulkActionError: 'تعذّر إتمام الإجراء المطلوب. يُرجى المحاولة مجدداً.',
+    actionLabels: {
+      person_created: 'إنشاء بطاقة شخص',
+      person_updated: 'تحديث بيانات شخص',
+      person_archived: 'أرشفة بطاقة',
+      person_unarchived: 'استعادة بطاقة من الأرشيف',
+      person_deleted: 'مسح بطاقة شخص',
+      person_restored: 'استعادة بطاقة ممسوحة',
+      tx_created: 'تسجيل عملية جديدة',
+      tx_updated: 'تعديل عملية مالية',
+      tx_deleted: 'مسح عملية مالية',
+      tx_restored: 'التراجع عن مسح عملية',
+      account_settled: 'تصفية الحساب بالكامل',
+    },
+  },
+
   reports: {
-    syncTitle: 'المزامنة والوصول من أي جوال',
+    syncTitle: 'الحساب السحابي والنسخ الاحتياطي',
     syncDescPrefix: 'حسابك مربوط بالبريد الإلكتروني',
-    syncDescSuffix: 'افتح الموقع من أي جوال في العالم وسجل الدخول بنفس البريد.',
-    copyAppUrl: 'نسخ رابط الموقع للجوال',
-    copyAppUrlSuccess: 'تم نسخ رابط الموقع — افتحه من أي جوال وسجل بنفس البريد',
-    exportAllCsv: 'نسخة احتياطية كاملة (Excel / CSV)',
-    exportAllCsvSuccess: 'تم تنزيل النسخة الاحتياطية (CSV)',
-    defaultCurrencyTitle: 'العملة الافتراضية للبطاقات الجديدة',
-    defaultCurrencyDesc: 'تُختار مبدئياً عند إضافة شخص جديد ويمكنك تغيير العملة في أي وقت لكل شخص.',
+    syncDescSuffix: 'تتم مزامنة سجلاتك تلقائياً مع إمكانية التصدير والاستعادة في أي وقت.',
+    localSyncTitle: 'التخزين المحلي على هذا الجهاز',
+    localSyncDesc:
+      'تُحفظ بياناتك حالياً داخل هذا المتصفح فقط. يمكنك تصدير نسخة احتياطية في أي وقت أو ربط حساب Google.',
+    exportAllCsv: 'تصدير CSV / Excel',
+    exportAllCsvSuccess: 'تم تنزيل ملف البيانات (CSV)',
+    exportJsonBtn: 'نسخة احتياطية كاملة (JSON)',
+    exportJsonSuccess: 'تم تنزيل النسخة الاحتياطية الكاملة (JSON)',
+    importJsonBtn: 'استعادة نسخة (JSON)',
+    importJsonSuccess: (peopleCount, txCount) =>
+      `تمت استعادة ${formatArabicCount(peopleCount, 'بطاقة شخص واحد', 'بطاقتي شخصين', 'بطاقات أشخاص', 'بطاقة شخص')} و${formatArabicCount(txCount, 'عملية واحدة', 'عمليتين', 'عمليات', 'عملية')}`,
+    importJsonError: 'ملف النسخة الاحتياطية غير صالح أو تالف.',
+    importJsonConfirmTitle: 'استعادة النسخة الاحتياطية؟',
+    importJsonConfirmDesc: (peopleCount, txCount) =>
+      `سيُضاف إلى حسابك الحالي ${formatArabicCount(peopleCount, 'بطاقة شخص واحد', 'بطاقتان', 'بطاقات', 'بطاقة')} و${formatArabicCount(txCount, 'عملية واحدة', 'عمليتان', 'عمليات', 'عملية')} من الملف المختار.`,
+    importJsonConfirmBtn: 'استيراد البيانات',
+    importingJsonBtn: 'جارٍ الاستيراد...',
+    defaultCurrencyTitle: 'العملة الافتراضية الأساسية',
+    defaultCurrencyDesc: 'تُحدَّد تلقائياً حسب منطقتك ويمكنك تغييرها لأي عملة عالمية أو إضافة عملة يدوياً.',
     defaultCurrencyUpdated: 'تم تحديث العملة الافتراضية',
-    defaultCurrencyError: 'تعذّر تحديث العملة الافتراضية. حاول مرة أخرى.',
-    cashflowTitle: 'حركة السيولة (خروج ودخول) آخر 6 أشهر',
-    cashflowDesc: 'مقارنة المبالغ الخارجة منك (أعطيته) والمبالغ الداخلة إليك (أعطاني) للبطاقات النشطة',
-    outLegend: 'خروج منك (أعطيته)',
-    inLegend: 'دخول إليك (أعطاني)',
+    defaultCurrencyError: 'تعذّر تحديث العملة الافتراضية. يُرجى المحاولة مجدداً.',
+    cashflowTitle: 'حركة السيولة (الصادر والوارد) لآخر 6 أشهر',
+    cashflowDesc: 'مقارنة المبالغ الصادرة منك والواردة إليك للبطاقات النشطة',
+    outLegend: 'صادر منك (أعطيته)',
+    inLegend: 'وارد إليك (أعطاني)',
     categoryTitle: (currency) => `التوزيع حسب السبب والتصنيف (${currency})`,
     dueTitle: 'تذكيرات مواعيد السداد',
     dueDesc: 'الأشخاص النشطون المرتبطون بموعد سداد وحسابهم غير مصفّى',
@@ -625,16 +840,19 @@ export const arMessages: LocaleMessages = {
     overdueLabel: 'متأخر: ',
     dueDateLabel: 'موعد السداد: ',
     currencyBreakdownTitle: 'الإجماليات حسب العملة (البطاقات النشطة)',
-    archivedExcludedNote: (count) => `مستثنى ${count} بطاقة مؤرشفة من الإجماليات النشطة`,
+    archivedExcludedNote: (count) =>
+      `استُثنيت ${formatArabicCount(count, 'بطاقة واحدة مؤرشفة', 'بطاقتان مؤرشفتان', 'بطاقات مؤرشفة', 'بطاقة مؤرشفة')} من الإجماليات النشطة`,
     noDataYet: 'لا توجد بيانات كافية بعد.',
-    forMeCount: 'لي عند',
-    onMeCount: 'علي لـ',
+    forMeCount: 'لي لدى',
+    onMeCount: 'عليّ لـ',
     forMeLabel: 'لي:',
-    onMeLabel: 'علي:',
+    onMeLabel: 'عليّ:',
     netLabel: 'الصافي:',
     globalFeedTitle: 'السجل العام لجميع العمليات',
-    globalFeedDesc: 'اضغط على أي عملية لفتح بطاقة الشخص المستقلة',
-    globalSearchPlaceholder: 'بحث بالاسم أو السبب...',
+    globalFeedDesc: 'اضغط على أي عملية لفتح بطاقة الشخص وتفاصيلها الكاملة',
+    globalSearchPlaceholder: 'ابحث بالاسم أو السبب...',
+    allCurrenciesFilter: 'جميع العملات',
+    allDirectionsFilter: 'جميع الحركات',
     noFeedMatches: 'لا توجد عمليات مسجلة تطابق البحث.',
     deletedPerson: 'شخص محذوف',
     colPerson: 'الشخص',
@@ -642,6 +860,29 @@ export const arMessages: LocaleMessages = {
     colNote: 'السبب / الملاحظة',
     colDetails: 'التفاصيل',
     colAmount: 'المبلغ',
+  },
+
+  migration: {
+    title: 'بيانات محلية محفوظة على هذا الجهاز',
+    desc: (peopleCount, txCount) =>
+      `توجد لديك ${formatArabicCount(peopleCount, 'بطاقة شخص واحد', 'بطاقتان', 'بطاقات', 'بطاقة')} و${formatArabicCount(txCount, 'عملية واحدة', 'عمليتان', 'عمليات', 'عملية')} في التخزين المحلي. هل ترغب في نقلها إلى حساب Google؟`,
+    importBtn: 'نقل إلى حساب Google',
+    importingBtn: 'جارٍ النقل...',
+    skipBtn: 'تجاهل الآن',
+    successToast: (peopleCount, txCount) =>
+      `تم نقل ${formatArabicCount(peopleCount, 'بطاقة شخص', 'بطاقتين', 'بطاقات', 'بطاقة')} و${formatArabicCount(txCount, 'عملية', 'عمليتين', 'عمليات', 'عملية')} إلى السحابة بنجاح`,
+    errorToast: 'تعذّر نقل البيانات المحلية إلى السحابة. يُرجى المحاولة مجدداً.',
+  },
+
+  pwa: {
+    installBtn: 'تثبيت التطبيق',
+    installShort: 'تثبيت',
+    iosInstallBtn: 'تثبيت على iOS',
+    iosTitle: 'تثبيت التطبيق على iPhone / iPad',
+    iosStep1: '1. اضغط على زر المشاركة (Share) في شريط متصفح Safari.',
+    iosStep2: '2. مرّر للأسفل واختر «إضافة إلى الشاشة الرئيسية» (Add to Home Screen).',
+    closeBtn: 'إغلاق',
+    offlineBanner: 'وضع عدم الاتصال — تُعرض البيانات المحفوظة مؤقتاً.',
   },
 
   categories: {
@@ -656,8 +897,8 @@ export const arMessages: LocaleMessages = {
 
   paymentMethods: {
     bank_transfer: 'تحويل بنكي',
-    cash: 'نقداً (كاش)',
-    mada: 'بطاقة بنكية / خصم',
+    cash: 'نقداً',
+    debit_card: 'بطاقة بنكية',
     digital_wallet: 'محفظة رقمية',
     other: 'وسيلة أخرى',
   },
@@ -682,7 +923,7 @@ export const arMessages: LocaleMessages = {
     gaveYou: 'أعطيتك',
     receivedFromYou: 'استلمت منك',
     balForMe: (amt) => `الرصيد: لي ${amt}`,
-    balOnMe: (amt) => `الرصيد: علي ${amt}`,
+    balOnMe: (amt) => `الرصيد: عليّ ${amt}`,
     balSettled: 'الرصيد: مصفّى',
   },
 
@@ -700,15 +941,15 @@ export const arMessages: LocaleMessages = {
       'موعد السداد',
     ],
     unknownPerson: 'غير معروف',
-    dirGiven: 'خروج · أعطيته',
-    dirReceived: 'دخول · أعطاني',
+    dirGiven: 'صادر · أعطيته',
+    dirReceived: 'وارد · أعطاني',
   },
 
   errorBoundary: {
     quotaTitle: 'تم تجاوز الحد اليومي المجاني',
     genericTitle: 'تعذّر إتمام العملية',
-    quotaDesc: 'تم الوصول إلى الحد اليومي المجاني لقراءة أو كتابة البيانات، وسيتم تجديد الحصة تلقائياً غداً.',
-    genericDesc: 'حدث خطأ أثناء الاتصال بقاعدة البيانات السحابية. يمكنك إعادة تحميل الصفحة والمحاولة مجدداً.',
+    quotaDesc: 'تم بلوغ الحد اليومي المجاني لقراءة البيانات أو كتابتها، وستتجدد الحصة تلقائياً غداً.',
+    genericDesc: 'حدث خطأ أثناء الاتصال بقاعدة البيانات السحابية. يُرجى إعادة تحميل الصفحة والمحاولة مجدداً.',
     reloadBtn: 'إعادة تحميل الصفحة',
     unexpected: 'حدث خطأ غير متوقع',
   },

@@ -1,14 +1,20 @@
 import { arMessages, enMessages, type Language } from '../locales';
 import {
-  CURRENCIES,
+  BLUEPRINT_LIMITS,
+  BUILTIN_CURRENCIES,
+  DEFAULT_CURRENCY,
   type CurrencyCode,
+  type CurrencyDefinition,
+  type CustomCurrencyRecord,
   type LoanTransaction,
   type PaymentMethod,
   type Person,
   type RelationKey,
   type TransactionCategory,
+  type TransactionDirection,
   type TransactionWithRunningBalance,
 } from '../types/ledger';
+import { getIntlCurrencyDefinition, normalizeCurrencyCode } from './currencies';
 
 export function toCents(amount: number): number {
   if (!Number.isFinite(amount)) return 0;
@@ -24,41 +30,66 @@ export function roundMoney(value: number): number {
   return fromCents(toCents(value));
 }
 
-export function getCurrencySymbol(code: CurrencyCode, lang: Language = 'ar'): string {
-  const found = CURRENCIES.find((c) => c.code === code);
-  if (!found) return code;
+export function getCurrencySymbol(
+  code: CurrencyCode,
+  lang: Language = 'ar',
+  catalog: CurrencyDefinition[] = BUILTIN_CURRENCIES,
+): string {
+  const upper = code.toUpperCase();
+  const found =
+    catalog.find((c) => c.code.toUpperCase() === upper) ??
+    BUILTIN_CURRENCIES.find((c) => c.code.toUpperCase() === upper) ??
+    getIntlCurrencyDefinition(upper);
+  if (!found) return upper;
   return lang === 'en' ? found.symbolEn : found.symbolAr;
 }
 
-export function getCurrencyLabel(code: CurrencyCode, lang: Language = 'ar'): string {
-  const found = CURRENCIES.find((c) => c.code === code);
-  if (!found) return code;
+export function getCurrencyLabel(
+  code: CurrencyCode,
+  lang: Language = 'ar',
+  catalog: CurrencyDefinition[] = BUILTIN_CURRENCIES,
+): string {
+  const upper = code.toUpperCase();
+  const found =
+    catalog.find((c) => c.code.toUpperCase() === upper) ??
+    BUILTIN_CURRENCIES.find((c) => c.code.toUpperCase() === upper) ??
+    getIntlCurrencyDefinition(upper);
+  if (!found) return upper;
   return lang === 'en' ? found.labelEn : found.labelAr;
 }
+
+const PREFIX_SYMBOLS = new Set(['$', '€', '£', 'C$', 'A$', 'S$', 'R$', 'MX$', '₺', '₹', '₱', '¥', '₽', '₩', '₦']);
 
 export function formatAmount(
   amount: number,
   currency: CurrencyCode,
   lang: Language = 'ar',
+  hideAmounts = false,
+  catalog: CurrencyDefinition[] = BUILTIN_CURRENCIES,
 ): string {
+  const symbol = getCurrencySymbol(currency, lang, catalog);
+  if (hideAmounts) {
+    if (lang === 'en' && PREFIX_SYMBOLS.has(symbol)) {
+      return `${symbol}*.**`;
+    }
+    return `*.** ${symbol}`;
+  }
+
   const clean = roundMoney(Math.abs(amount));
   const formatted = new Intl.NumberFormat('en-US', {
     minimumFractionDigits: Number.isInteger(clean) ? 0 : 2,
     maximumFractionDigits: 2,
   }).format(clean);
-  const symbol = getCurrencySymbol(currency, lang);
-  if (lang === 'en' && ['$', '€', '£', 'C$', 'A$', '₺'].includes(symbol)) {
+
+  if (lang === 'en' && PREFIX_SYMBOLS.has(symbol)) {
     return `${symbol}${formatted}`;
   }
   return `${formatted} ${symbol}`;
 }
 
-export function formatPlainNumber(amount: number): string {
-  const clean = roundMoney(amount);
-  return new Intl.NumberFormat('en-US', {
-    minimumFractionDigits: Number.isInteger(clean) ? 0 : 2,
-    maximumFractionDigits: 2,
-  }).format(clean);
+export function formatMaskedPercent(pct: number, hideAmounts = false): string {
+  if (hideAmounts) return '*.**%';
+  return `${pct}%`;
 }
 
 export function formatDateTime(date: Date, lang: Language = 'ar'): string {
@@ -93,7 +124,8 @@ export function getCategoryLabel(cat: TransactionCategory, lang: Language = 'ar'
 
 export function getPaymentMethodLabel(method: PaymentMethod, lang: Language = 'ar'): string {
   const messages = lang === 'en' ? enMessages : arMessages;
-  return messages.paymentMethods[method] ?? messages.paymentMethods.other;
+  const normalizedMethod = method === 'mada' ? 'debit_card' : method;
+  return messages.paymentMethods[normalizedMethod] ?? messages.paymentMethods.other;
 }
 
 const LEGACY_RELATION_TO_KEY: Record<string, RelationKey> = {
@@ -177,19 +209,20 @@ export function buildWhatsAppStatement(
   person: Person,
   transactions: TransactionWithRunningBalance[],
   lang: Language = 'ar',
+  catalog: CurrencyDefinition[] = BUILTIN_CURRENCIES,
 ): string {
   const m = lang === 'en' ? enMessages : arMessages;
   const header = m.whatsapp.greeting(person.name);
   const statusLine =
     person.netBalance > 0
-      ? m.whatsapp.owedToMe(formatAmount(person.netBalance, person.currency, lang))
+      ? m.whatsapp.owedToMe(formatAmount(person.netBalance, person.currency, lang, false, catalog))
       : person.netBalance < 0
-        ? m.whatsapp.iOwe(formatAmount(Math.abs(person.netBalance), person.currency, lang))
-        : m.whatsapp.settled(formatAmount(0, person.currency, lang));
+        ? m.whatsapp.iOwe(formatAmount(Math.abs(person.netBalance), person.currency, lang, false, catalog))
+        : m.whatsapp.settled(formatAmount(0, person.currency, lang, false, catalog));
 
   const totalsLine = m.whatsapp.totals(
-    formatAmount(person.totalGiven, person.currency, lang),
-    formatAmount(person.totalReceived, person.currency, lang),
+    formatAmount(person.totalGiven, person.currency, lang, false, catalog),
+    formatAmount(person.totalReceived, person.currency, lang, false, catalog),
   );
 
   const recentLines = transactions.slice(0, 10).map((tx) => {
@@ -197,12 +230,14 @@ export function buildWhatsAppStatement(
     const action = tx.direction === 'given' ? m.whatsapp.gaveYou : m.whatsapp.receivedFromYou;
     const balLabel =
       tx.runningBalance > 0
-        ? m.whatsapp.balForMe(formatAmount(tx.runningBalance, person.currency, lang))
+        ? m.whatsapp.balForMe(formatAmount(tx.runningBalance, person.currency, lang, false, catalog))
         : tx.runningBalance < 0
-          ? m.whatsapp.balOnMe(formatAmount(Math.abs(tx.runningBalance), person.currency, lang))
+          ? m.whatsapp.balOnMe(
+              formatAmount(Math.abs(tx.runningBalance), person.currency, lang, false, catalog),
+            )
           : m.whatsapp.balSettled;
     const notePart = tx.note ? ` — ${tx.note}` : '';
-    return `• ${dt} | ${action} ${formatAmount(tx.amount, person.currency, lang)}${notePart} (${balLabel})`;
+    return `• ${dt} | ${action} ${formatAmount(tx.amount, person.currency, lang, false, catalog)}${notePart} (${balLabel})`;
   });
 
   const dueLine =
@@ -245,7 +280,7 @@ export function downloadCsvExport(
       escapeCsv(person?.phone ?? ''),
       escapeCsv(tx.direction === 'given' ? m.csv.dirGiven : m.csv.dirReceived),
       String(roundMoney(tx.amount)),
-      escapeCsv(person?.currency ?? 'USD'),
+      escapeCsv(person?.currency ?? DEFAULT_CURRENCY),
       escapeCsv(tx.note || ''),
       escapeCsv(getCategoryLabel(tx.category, lang)),
       escapeCsv(getPaymentMethodLabel(tx.paymentMethod, lang)),
@@ -265,4 +300,212 @@ export function downloadCsvExport(
   link.click();
   document.body.removeChild(link);
   URL.revokeObjectURL(url);
+}
+
+export interface BackupPerson {
+  id: string;
+  name: string;
+  phone: string;
+  relation: string;
+  notes: string;
+  currency: CurrencyCode;
+  dueDate: string;
+  isArchived: boolean;
+  lastActivityAtMs: number;
+}
+
+export interface BackupTransaction {
+  personId: string;
+  direction: TransactionDirection;
+  amount: number;
+  note: string;
+  category: TransactionCategory;
+  paymentMethod: PaymentMethod;
+  occurredAtMs: number;
+  dueDate: string;
+}
+
+export interface BackupCustomCurrency {
+  code: CurrencyCode;
+  labelAr: string;
+  labelEn: string;
+  symbol: string;
+}
+
+export interface LedgerBackupPayload {
+  version: 1;
+  exportedAt: string;
+  defaultCurrency: CurrencyCode;
+  customCurrencies: BackupCustomCurrency[];
+  people: BackupPerson[];
+  transactions: BackupTransaction[];
+}
+
+export function buildJsonBackupPayload(
+  defaultCurrency: CurrencyCode,
+  customCurrencies: CustomCurrencyRecord[],
+  people: Person[],
+  transactions: LoanTransaction[],
+): LedgerBackupPayload {
+  return {
+    version: 1,
+    exportedAt: new Date().toISOString(),
+    defaultCurrency: normalizeCurrencyCode(defaultCurrency),
+    customCurrencies: customCurrencies.map((c) => ({
+      code: normalizeCurrencyCode(c.code),
+      labelAr: c.labelAr.slice(0, BLUEPRINT_LIMITS.CURRENCY_LABEL_MAX),
+      labelEn: c.labelEn.slice(0, BLUEPRINT_LIMITS.CURRENCY_LABEL_MAX),
+      symbol: c.symbol.slice(0, BLUEPRINT_LIMITS.CURRENCY_SYMBOL_MAX),
+    })),
+    people: people.map((p) => ({
+      id: p.id,
+      name: p.name.slice(0, BLUEPRINT_LIMITS.PERSON_NAME_MAX),
+      phone: p.phone.slice(0, BLUEPRINT_LIMITS.PHONE_MAX),
+      relation: p.relation.slice(0, BLUEPRINT_LIMITS.RELATION_MAX),
+      notes: p.notes.slice(0, BLUEPRINT_LIMITS.NOTES_MAX),
+      currency: normalizeCurrencyCode(p.currency),
+      dueDate: p.dueDate.slice(0, BLUEPRINT_LIMITS.DUE_DATE_MAX),
+      isArchived: Boolean(p.isArchived),
+      lastActivityAtMs: p.lastActivityAt?.toMillis?.() ?? Date.now(),
+    })),
+    transactions: transactions.map((tx) => ({
+      personId: tx.personId,
+      direction: tx.direction,
+      amount: roundMoney(tx.amount),
+      note: tx.note.slice(0, BLUEPRINT_LIMITS.NOTES_MAX),
+      category: tx.category,
+      paymentMethod: tx.paymentMethod === 'mada' ? 'debit_card' : tx.paymentMethod,
+      occurredAtMs: tx.occurredAt?.toMillis?.() ?? Date.now(),
+      dueDate: tx.dueDate.slice(0, BLUEPRINT_LIMITS.DUE_DATE_MAX),
+    })),
+  };
+}
+
+export function downloadJsonBackup(
+  payload: LedgerBackupPayload,
+  filenamePrefix = 'loan-ledger-backup',
+): void {
+  const blob = new Blob([JSON.stringify(payload, null, 2)], {
+    type: 'application/json;charset=utf-8;',
+  });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  const dateTag = new Date().toISOString().slice(0, 10);
+  link.href = url;
+  link.download = `${filenamePrefix}-${dateTag}.json`;
+  document.body.appendChild(link);
+  link.click();
+  document.body.removeChild(link);
+  URL.revokeObjectURL(url);
+}
+
+const VALID_CATEGORIES = new Set<TransactionCategory>([
+  'loan',
+  'urgent',
+  'bill',
+  'errand',
+  'business',
+  'settlement',
+  'other',
+]);
+
+const VALID_PAYMENT_METHODS = new Set<PaymentMethod>([
+  'bank_transfer',
+  'cash',
+  'debit_card',
+  'digital_wallet',
+  'mada',
+  'other',
+]);
+
+export function parseJsonBackup(rawText: string): LedgerBackupPayload {
+  const parsed = JSON.parse(rawText) as Partial<LedgerBackupPayload> | null;
+  if (!parsed || typeof parsed !== 'object' || !Array.isArray(parsed.people) || !Array.isArray(parsed.transactions)) {
+    throw new Error('Invalid backup structure');
+  }
+
+  const cleanPeople: BackupPerson[] = [];
+  const personIds = new Set<string>();
+  for (const rawPerson of parsed.people) {
+    if (!rawPerson || typeof rawPerson !== 'object') continue;
+    const name = typeof rawPerson.name === 'string' ? rawPerson.name.trim().slice(0, BLUEPRINT_LIMITS.PERSON_NAME_MAX) : '';
+    const id = typeof rawPerson.id === 'string' ? rawPerson.id.trim() : '';
+    if (!name || !id) continue;
+    personIds.add(id);
+    cleanPeople.push({
+      id,
+      name,
+      phone: typeof rawPerson.phone === 'string' ? rawPerson.phone.trim().slice(0, BLUEPRINT_LIMITS.PHONE_MAX) : '',
+      relation: typeof rawPerson.relation === 'string' ? rawPerson.relation.trim().slice(0, BLUEPRINT_LIMITS.RELATION_MAX) : 'other',
+      notes: typeof rawPerson.notes === 'string' ? rawPerson.notes.trim().slice(0, BLUEPRINT_LIMITS.NOTES_MAX) : '',
+      currency: normalizeCurrencyCode(typeof rawPerson.currency === 'string' ? rawPerson.currency : DEFAULT_CURRENCY),
+      dueDate: typeof rawPerson.dueDate === 'string' ? rawPerson.dueDate.trim().slice(0, BLUEPRINT_LIMITS.DUE_DATE_MAX) : '',
+      isArchived: Boolean(rawPerson.isArchived),
+      lastActivityAtMs:
+        typeof rawPerson.lastActivityAtMs === 'number' && Number.isFinite(rawPerson.lastActivityAtMs)
+          ? rawPerson.lastActivityAtMs
+          : Date.now(),
+    });
+  }
+
+  const cleanTxs: BackupTransaction[] = [];
+  for (const rawTx of parsed.transactions) {
+    if (!rawTx || typeof rawTx !== 'object') continue;
+    if (typeof rawTx.personId !== 'string' || !personIds.has(rawTx.personId)) continue;
+    const direction: TransactionDirection = rawTx.direction === 'received' ? 'received' : 'given';
+    const amountNum = Number(rawTx.amount);
+    if (!Number.isFinite(amountNum) || amountNum <= 0) continue;
+    const cleanAmount = roundMoney(Math.min(Math.max(amountNum, 0.01), BLUEPRINT_LIMITS.MAX_AMOUNT));
+    const cat = VALID_CATEGORIES.has(rawTx.category as TransactionCategory)
+      ? (rawTx.category as TransactionCategory)
+      : 'other';
+    const rawMethod = rawTx.paymentMethod === 'mada' ? 'debit_card' : rawTx.paymentMethod;
+    const paymentMethod = VALID_PAYMENT_METHODS.has(rawMethod as PaymentMethod)
+      ? (rawMethod as PaymentMethod)
+      : 'other';
+
+    cleanTxs.push({
+      personId: rawTx.personId,
+      direction,
+      amount: cleanAmount,
+      note: typeof rawTx.note === 'string' ? rawTx.note.trim().slice(0, BLUEPRINT_LIMITS.NOTES_MAX) : '',
+      category: cat,
+      paymentMethod,
+      occurredAtMs:
+        typeof rawTx.occurredAtMs === 'number' && Number.isFinite(rawTx.occurredAtMs)
+          ? rawTx.occurredAtMs
+          : Date.now(),
+      dueDate: typeof rawTx.dueDate === 'string' ? rawTx.dueDate.trim().slice(0, BLUEPRINT_LIMITS.DUE_DATE_MAX) : '',
+    });
+  }
+
+  const cleanCurrencies: BackupCustomCurrency[] = [];
+  if (Array.isArray(parsed.customCurrencies)) {
+    for (const rawCur of parsed.customCurrencies) {
+      if (!rawCur || typeof rawCur !== 'object') continue;
+      const code = normalizeCurrencyCode(typeof rawCur.code === 'string' ? rawCur.code : '');
+      if (!BLUEPRINT_LIMITS.CURRENCY_REGEX.test(code)) continue;
+      cleanCurrencies.push({
+        code,
+        labelAr: (typeof rawCur.labelAr === 'string' ? rawCur.labelAr.trim() : code).slice(0, BLUEPRINT_LIMITS.CURRENCY_LABEL_MAX) || code,
+        labelEn: (typeof rawCur.labelEn === 'string' ? rawCur.labelEn.trim() : code).slice(0, BLUEPRINT_LIMITS.CURRENCY_LABEL_MAX) || code,
+        symbol: (typeof rawCur.symbol === 'string' ? rawCur.symbol.trim() : code).slice(0, BLUEPRINT_LIMITS.CURRENCY_SYMBOL_MAX) || code,
+      });
+    }
+  }
+
+  if (cleanPeople.length === 0 && cleanTxs.length === 0 && cleanCurrencies.length === 0) {
+    throw new Error('Empty backup');
+  }
+
+  return {
+    version: 1,
+    exportedAt: typeof parsed.exportedAt === 'string' ? parsed.exportedAt : new Date().toISOString(),
+    defaultCurrency: normalizeCurrencyCode(
+      typeof parsed.defaultCurrency === 'string' ? parsed.defaultCurrency : DEFAULT_CURRENCY,
+    ),
+    customCurrencies: cleanCurrencies,
+    people: cleanPeople,
+    transactions: cleanTxs,
+  };
 }

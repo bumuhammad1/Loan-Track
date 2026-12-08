@@ -21,33 +21,37 @@ import { Textarea } from '@/components/ui/textarea';
 import { useI18n } from '../locales';
 import {
   BLUEPRINT_LIMITS,
-  CURRENCIES,
   RELATION_KEYS,
   type CurrencyCode,
+  type CurrencyDefinition,
   type Person,
 } from '../types/ledger';
-import type { CreatePersonInput, UpdatePersonInput } from '../services/ledgerService';
-import {
-  getCurrencyLabel,
-  getCurrencySymbol,
-  getRelationLabel,
-  normalizeRelationKey,
-} from '../utils/formatters';
+import type {
+  CreatePersonInput,
+  SaveCustomCurrencyInput,
+  UpdatePersonInput,
+} from '../services/ledgerService';
+import { getRelationLabel, normalizeRelationKey } from '../utils/formatters';
+import { CurrencyCombobox } from './CurrencyCombobox';
 
 interface PersonModalProps {
   isOpen: boolean;
   onClose: () => void;
   defaultCurrency: CurrencyCode;
+  catalog: CurrencyDefinition[];
   editingPerson?: Person | null;
   onSave: (data: CreatePersonInput | UpdatePersonInput) => Promise<void>;
+  onCreateCustomCurrency: (input: SaveCustomCurrencyInput) => Promise<CurrencyCode>;
 }
 
 export function PersonModal({
   isOpen,
   onClose,
   defaultCurrency,
+  catalog,
   editingPerson,
   onSave,
+  onCreateCustomCurrency,
 }: PersonModalProps) {
   const { t, lang, dir } = useI18n();
   const initialRelation = editingPerson?.relation
@@ -161,28 +165,30 @@ export function PersonModal({
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <div className="space-y-2">
+            <div className="space-y-2 sm:col-span-2">
               <Label>{t.personModal.currencyLabel}</Label>
-              <Select
-                value={currency}
-                onValueChange={(val) => val && setCurrency(val as CurrencyCode)}
-              >
-                <SelectTrigger className="w-full h-10">
-                  <SelectValue>
-                    {getCurrencyLabel(currency, lang)} ({getCurrencySymbol(currency, lang)})
-                  </SelectValue>
-                </SelectTrigger>
-                <SelectContent>
-                  {CURRENCIES.map((c) => (
-                    <SelectItem key={c.code} value={c.code}>
-                      {getCurrencyLabel(c.code, lang)} ({getCurrencySymbol(c.code, lang)})
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
+              {editingPerson && editingPerson.transactionCount > 0 ? (
+                <div className="space-y-1.5">
+                  <div className="h-10 px-3 rounded-lg border bg-muted/40 flex items-center justify-between text-sm text-muted-foreground">
+                    <span className="font-mono-num font-semibold text-foreground">{currency}</span>
+                  </div>
+                  <p className="text-[11px] text-muted-foreground">
+                    {t.personModal.currencyLockedHint}
+                  </p>
+                </div>
+              ) : (
+                <CurrencyCombobox
+                  value={currency}
+                  onChange={setCurrency}
+                  catalog={catalog}
+                  defaultCurrency={defaultCurrency}
+                  onCreateCustomCurrency={onCreateCustomCurrency}
+                  ariaLabel={t.personModal.currencyLabel}
+                />
+              )}
             </div>
 
-            <div className="space-y-2">
+            <div className="space-y-2 sm:col-span-2">
               <Label htmlFor="person-due-date">{t.personModal.dueDateLabel}</Label>
               <Input
                 id="person-due-date"

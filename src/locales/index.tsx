@@ -17,9 +17,11 @@ const STORAGE_KEY = 'loan-ledger-lang';
 const I18nContext = createContext<I18nContextValue | null>(null);
 
 export function getInitialLanguage(): Language {
-  if (typeof window === 'undefined') return 'ar';
+  if (typeof window === 'undefined') return 'en';
   const stored = localStorage.getItem(STORAGE_KEY);
-  return stored === 'en' ? 'en' : 'ar';
+  if (stored === 'ar' || stored === 'en') return stored;
+  const browserLang = (navigator.languages?.[0] || navigator.language || '').toLowerCase();
+  return browserLang.startsWith('ar') ? 'ar' : 'en';
 }
 
 export function I18nProvider({ children }: { children: React.ReactNode }) {
