@@ -64,10 +64,14 @@ export const enMessages: LocaleMessages = {
   },
 
   kpi: {
+    overviewTitle: 'Balance Overview',
     owedToMeTitle: 'Owed to Me',
     iOweTitle: 'I Owe',
     netBalanceTitle: 'Net Balance',
     cashflowTitle: 'Cashflow',
+    owedShort: 'Owed to me',
+    oweShort: 'I owe',
+    netShort: 'Net',
     countAt: (n) => `from ${n} ${n === 1 ? 'person' : 'people'}`,
     countTo: (n) => `to ${n} ${n === 1 ? 'person' : 'people'}`,
     netForMe: 'Net in your favor',
@@ -89,6 +93,7 @@ export const enMessages: LocaleMessages = {
     cardsViewAria: 'Cards view',
     tableViewAria: 'Table view',
     addPerson: 'Add Person',
+    shortAddPerson: 'Add',
     filterAll: 'All',
     filterOwedToMe: 'Owed to me',
     filterIOwe: 'I owe',

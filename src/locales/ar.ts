@@ -63,10 +63,14 @@ export interface LocaleMessages {
   };
 
   kpi: {
+    overviewTitle: string;
     owedToMeTitle: string;
     iOweTitle: string;
     netBalanceTitle: string;
     cashflowTitle: string;
+    owedShort: string;
+    oweShort: string;
+    netShort: string;
     countAt: (n: number) => string;
     countTo: (n: number) => string;
     netForMe: string;
@@ -88,6 +92,7 @@ export interface LocaleMessages {
     cardsViewAria: string;
     tableViewAria: string;
     addPerson: string;
+    shortAddPerson: string;
     filterAll: string;
     filterOwedToMe: string;
     filterIOwe: string;
@@ -397,10 +402,14 @@ export const arMessages: LocaleMessages = {
   },
 
   kpi: {
+    overviewTitle: 'ملخص الأرصدة',
     owedToMeTitle: 'الباقي يدفعون لي',
     iOweTitle: 'الإجمالي اللي بدفع',
     netBalanceTitle: 'صافي الرصيد',
     cashflowTitle: 'حركة السيولة',
+    owedShort: 'يدفعون لي',
+    oweShort: 'بدفع لهم',
+    netShort: 'الصافي',
     countAt: (n) => `عند ${n} ${n === 1 ? 'شخص' : 'أشخاص'}`,
     countTo: (n) => `لـ ${n} ${n === 1 ? 'شخص' : 'أشخاص'}`,
     netForMe: 'الصافي لصالحك',
@@ -422,6 +431,7 @@ export const arMessages: LocaleMessages = {
     cardsViewAria: 'عرض البطاقات',
     tableViewAria: 'عرض الجدول',
     addPerson: 'إضافة شخص',
+    shortAddPerson: 'شخص',
     filterAll: 'الكل',
     filterOwedToMe: 'لي عندهم',
     filterIOwe: 'علي لهم',

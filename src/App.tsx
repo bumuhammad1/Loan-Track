@@ -87,6 +87,7 @@ import {
   formatDateOnly,
   formatDateTime,
   fromCents,
+  getCurrencyLabel,
   getRelationLabel,
   isDateDueSoon,
   isDateOverdue,
@@ -568,14 +569,7 @@ export default function App() {
   }
 
   const userInitials = (user.displayName || user.email || 'U').slice(0, 2).toUpperCase();
-  const receivableCurrencies = dashboardStats.currencyStats.filter((c) => c.owedToMe > 0);
-  const payableCurrencies = dashboardStats.currencyStats.filter((c) => c.iOwe > 0);
-  const showMultiReceivable = receivableCurrencies.length > 1;
-  const showMultiPayable = payableCurrencies.length > 1;
-  const singleReceivable = receivableCurrencies[0] ?? dashboardStats.currencyStats[0];
-  const singlePayable = payableCurrencies[0] ?? dashboardStats.currencyStats[0];
-  const singleNet = dashboardStats.currencyStats[0];
-  const singleCashflow = dashboardStats.currencyStats[0];
+  const singleCurrencyStats = dashboardStats.currencyStats[0];
 
   return (
     <div
@@ -718,220 +712,258 @@ export default function App() {
       </header>
 
       {/* Main Container */}
-      <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 pt-4 pb-24 md:py-8 space-y-5 sm:space-y-6 min-w-0">
-        {/* Global Multi-Currency KPI Cards */}
+      <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 pt-3 pb-20 md:py-7 space-y-4 sm:space-y-5 min-w-0">
+        {/* Unified Financial Overview Strip */}
         {!selectedPerson && (
-          <section className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
-            {/* Card 1: Owed to Me */}
-            <Card className="min-w-0">
-              <CardHeader className="flex flex-row items-center justify-between pb-1.5 px-4 pt-4">
-                <CardDescription className="text-[11px] sm:text-xs font-medium truncate">
-                  {t.kpi.owedToMeTitle}
-                </CardDescription>
-                <ArrowUpRight className="size-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
-              </CardHeader>
-              <CardContent className="px-4 pb-4">
-                {showMultiReceivable ? (
-                  <div className="space-y-1.5">
-                    {receivableCurrencies.map((c) => (
-                      <div
-                        key={`rec-${c.currency}`}
-                        className="flex items-baseline justify-between gap-2"
-                      >
-                        <span className="text-sm sm:text-base font-bold font-mono-num text-emerald-600 dark:text-emerald-400 truncate">
-                          {formatAmount(c.owedToMe, c.currency, lang)}
-                        </span>
-                        <span className="text-[11px] text-muted-foreground shrink-0 tabular-nums">
-                          {t.kpi.countAt(c.owedToMeCount)}
-                        </span>
-                      </div>
-                    ))}
-                    <p className="text-[11px] text-muted-foreground pt-1 border-t tabular-nums truncate">
-                      {t.kpi.countAt(dashboardStats.peopleWhoOweMeAllCount)} ·{' '}
-                      {t.kpi.multiCurrencyTag(receivableCurrencies.length)}
-                    </p>
-                  </div>
-                ) : (
-                  <>
-                    <div className="text-lg sm:text-2xl font-bold font-mono-num text-emerald-600 dark:text-emerald-400 truncate">
-                      {formatAmount(singleReceivable.owedToMe, singleReceivable.currency, lang)}
-                    </div>
-                    <p className="text-[11px] sm:text-xs text-muted-foreground mt-1 tabular-nums truncate">
-                      {t.kpi.countAt(singleReceivable.owedToMeCount)}
-                    </p>
-                  </>
-                )}
-              </CardContent>
-            </Card>
+          <section aria-label={t.kpi.overviewTitle}>
+            {dashboardStats.isMultiCurrency ? (
+              <Card className="py-0 gap-0 overflow-hidden">
+                <div className="px-4 py-2.5 border-b bg-muted/30 flex items-center justify-between gap-2">
+                  <span className="text-xs font-semibold text-foreground">
+                    {t.kpi.overviewTitle}
+                  </span>
+                  <span className="text-[11px] text-muted-foreground tabular-nums">
+                    {t.kpi.peopleCount(dashboardStats.activeCount)} ·{' '}
+                    {t.kpi.txCount(dashboardStats.totalActiveTxCount)} ·{' '}
+                    {t.kpi.multiCurrencyTag(dashboardStats.currencyStats.length)}
+                  </span>
+                </div>
 
-            {/* Card 2: I Owe */}
-            <Card className="min-w-0">
-              <CardHeader className="flex flex-row items-center justify-between pb-1.5 px-4 pt-4">
-                <CardDescription className="text-[11px] sm:text-xs font-medium truncate">
-                  {t.kpi.iOweTitle}
-                </CardDescription>
-                <ArrowDownLeft className="size-4 text-red-600 dark:text-red-400 shrink-0" />
-              </CardHeader>
-              <CardContent className="px-4 pb-4">
-                {showMultiPayable ? (
-                  <div className="space-y-1.5">
-                    {payableCurrencies.map((c) => (
-                      <div
-                        key={`pay-${c.currency}`}
-                        className="flex items-baseline justify-between gap-2"
-                      >
-                        <span className="text-sm sm:text-base font-bold font-mono-num text-red-600 dark:text-red-400 truncate">
-                          {formatAmount(c.iOwe, c.currency, lang)}
-                        </span>
-                        <span className="text-[11px] text-muted-foreground shrink-0 tabular-nums">
-                          {t.kpi.countTo(c.iOweCount)}
-                        </span>
-                      </div>
-                    ))}
-                    <p className="text-[11px] text-muted-foreground pt-1 border-t tabular-nums truncate">
-                      {t.kpi.countTo(dashboardStats.peopleIOweAllCount)} ·{' '}
-                      {t.kpi.multiCurrencyTag(payableCurrencies.length)}
-                    </p>
-                  </div>
-                ) : (
-                  <>
-                    <div className="text-lg sm:text-2xl font-bold font-mono-num text-red-600 dark:text-red-400 truncate">
-                      {formatAmount(singlePayable.iOwe, singlePayable.currency, lang)}
-                    </div>
-                    <p className="text-[11px] sm:text-xs text-muted-foreground mt-1 tabular-nums truncate">
-                      {t.kpi.countTo(singlePayable.iOweCount)}
-                    </p>
-                  </>
-                )}
-              </CardContent>
-            </Card>
-
-            {/* Card 3: Net Balance */}
-            <Card className="min-w-0">
-              <CardHeader className="flex flex-row items-center justify-between pb-1.5 px-4 pt-4">
-                <CardDescription className="text-[11px] sm:text-xs font-medium truncate">
-                  {t.kpi.netBalanceTitle}
-                </CardDescription>
-                <Scale className="size-4 text-muted-foreground shrink-0" />
-              </CardHeader>
-              <CardContent className="px-4 pb-4">
-                {dashboardStats.isMultiCurrency ? (
-                  <div className="space-y-1.5">
-                    {dashboardStats.currencyStats.map((c) => (
-                      <div
-                        key={`net-${c.currency}`}
-                        className="flex items-baseline justify-between gap-2"
-                      >
-                        <span className="text-[11px] font-medium text-muted-foreground shrink-0">
-                          {c.currency}
-                        </span>
-                        <span
-                          className={`text-xs sm:text-sm font-bold font-mono-num truncate ${
-                            c.net > 0
-                              ? 'text-emerald-600 dark:text-emerald-400'
+                <div className="divide-y">
+                  {dashboardStats.currencyStats.map((c) => (
+                    <div key={c.currency} className="px-4 py-3 sm:py-3.5">
+                      {/* Mobile Compact Currency Row */}
+                      <div className="md:hidden space-y-2">
+                        <div className="flex items-baseline justify-between gap-3">
+                          <div className="flex items-baseline gap-1.5 min-w-0">
+                            <span className="text-xs font-bold text-foreground shrink-0">
+                              {c.currency}
+                            </span>
+                            <span className="text-[11px] text-muted-foreground truncate">
+                              · {getCurrencyLabel(c.currency, lang)}
+                            </span>
+                          </div>
+                          <span
+                            className={`text-base font-bold font-mono-num shrink-0 ${
+                              c.net > 0
+                                ? 'text-emerald-600 dark:text-emerald-400'
+                                : c.net < 0
+                                  ? 'text-red-600 dark:text-red-400'
+                                  : 'text-muted-foreground'
+                            }`}
+                          >
+                            {c.net > 0
+                              ? t.directory.prefixForMe
                               : c.net < 0
-                                ? 'text-red-600 dark:text-red-400'
-                                : 'text-muted-foreground'
-                          }`}
-                        >
-                          {c.net > 0
-                            ? t.directory.prefixForMe
-                            : c.net < 0
-                              ? t.directory.prefixOnMe
-                              : ''}
-                          {formatAmount(Math.abs(c.net), c.currency, lang)}
-                        </span>
+                                ? t.directory.prefixOnMe
+                                : ''}
+                            {formatAmount(Math.abs(c.net), c.currency, lang)}
+                          </span>
+                        </div>
+
+                        <div className="grid grid-cols-2 gap-3">
+                          <div>
+                            <p className="text-[11px] text-muted-foreground">
+                              {t.kpi.owedShort} ({c.owedToMeCount})
+                            </p>
+                            <p className="text-sm font-semibold font-mono-num text-emerald-600 dark:text-emerald-400 mt-0.5">
+                              {formatAmount(c.owedToMe, c.currency, lang)}
+                            </p>
+                          </div>
+                          <div>
+                            <p className="text-[11px] text-muted-foreground">
+                              {t.kpi.oweShort} ({c.iOweCount})
+                            </p>
+                            <p className="text-sm font-semibold font-mono-num text-red-600 dark:text-red-400 mt-0.5">
+                              {formatAmount(c.iOwe, c.currency, lang)}
+                            </p>
+                          </div>
+                        </div>
+
+                        <div className="flex items-center justify-between gap-3 pt-1.5 border-t border-border/50 text-[11px] font-mono-num">
+                          <span className="text-red-600/90 dark:text-red-400/90">
+                            {t.directory.cardOutPrefix} {formatAmount(c.totalGiven, c.currency, lang)}
+                          </span>
+                          <span className="text-emerald-600/90 dark:text-emerald-400/90">
+                            {t.directory.cardInPrefix}{' '}
+                            {formatAmount(c.totalReceived, c.currency, lang)}
+                          </span>
+                        </div>
                       </div>
-                    ))}
+
+                      {/* Desktop Horizontal Currency Row */}
+                      <div className="hidden md:grid md:grid-cols-12 md:items-center md:gap-4">
+                        <div className="col-span-3 min-w-0">
+                          <p className="text-sm font-semibold text-foreground truncate">
+                            {c.currency} · {getCurrencyLabel(c.currency, lang)}
+                          </p>
+                          <p className="text-xs text-muted-foreground tabular-nums">
+                            {t.kpi.peopleCount(c.peopleCount)} · {t.kpi.txCount(c.txCount)}
+                          </p>
+                        </div>
+
+                        <div className="col-span-2">
+                          <p className="text-[11px] text-muted-foreground">
+                            {t.kpi.owedShort} ({c.owedToMeCount})
+                          </p>
+                          <p className="text-sm font-bold font-mono-num text-emerald-600 dark:text-emerald-400">
+                            {formatAmount(c.owedToMe, c.currency, lang)}
+                          </p>
+                        </div>
+
+                        <div className="col-span-2">
+                          <p className="text-[11px] text-muted-foreground">
+                            {t.kpi.oweShort} ({c.iOweCount})
+                          </p>
+                          <p className="text-sm font-bold font-mono-num text-red-600 dark:text-red-400">
+                            {formatAmount(c.iOwe, c.currency, lang)}
+                          </p>
+                        </div>
+
+                        <div className="col-span-2 text-xs font-mono-num space-y-0.5">
+                          <p className="text-red-600/90 dark:text-red-400/90">
+                            {t.directory.cardOutPrefix} {formatAmount(c.totalGiven, c.currency, lang)}
+                          </p>
+                          <p className="text-emerald-600/90 dark:text-emerald-400/90">
+                            {t.directory.cardInPrefix}{' '}
+                            {formatAmount(c.totalReceived, c.currency, lang)}
+                          </p>
+                        </div>
+
+                        <div className="col-span-3 text-end">
+                          <p className="text-[11px] text-muted-foreground">{t.kpi.netShort}</p>
+                          <p
+                            className={`text-base font-bold font-mono-num ${
+                              c.net > 0
+                                ? 'text-emerald-600 dark:text-emerald-400'
+                                : c.net < 0
+                                  ? 'text-red-600 dark:text-red-400'
+                                  : 'text-muted-foreground'
+                            }`}
+                          >
+                            {c.net > 0
+                              ? t.directory.prefixForMe
+                              : c.net < 0
+                                ? t.directory.prefixOnMe
+                                : ''}
+                            {formatAmount(Math.abs(c.net), c.currency, lang)}
+                          </p>
+                        </div>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </Card>
+            ) : (
+              <Card className="py-0 gap-0 overflow-hidden">
+                <div className="grid grid-cols-2 lg:grid-cols-4">
+                  <div className="p-3.5 sm:p-4 border-e border-b lg:border-b-0 min-w-0">
+                    <div className="flex items-center justify-between gap-1.5">
+                      <span className="text-[11px] sm:text-xs font-medium text-muted-foreground truncate">
+                        {t.kpi.owedToMeTitle}
+                      </span>
+                      <ArrowUpRight className="size-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" />
+                    </div>
+                    <p className="text-lg sm:text-2xl font-bold font-mono-num text-emerald-600 dark:text-emerald-400 mt-1 tabular-nums">
+                      {formatAmount(
+                        singleCurrencyStats.owedToMe,
+                        singleCurrencyStats.currency,
+                        lang,
+                      )}
+                    </p>
+                    <p className="text-[11px] text-muted-foreground mt-0.5 tabular-nums">
+                      {t.kpi.countAt(singleCurrencyStats.owedToMeCount)}
+                    </p>
                   </div>
-                ) : (
-                  <>
-                    <div
-                      className={`text-lg sm:text-2xl font-bold font-mono-num truncate ${
-                        singleNet.net > 0
+
+                  <div className="p-3.5 sm:p-4 border-b lg:border-b-0 lg:border-e min-w-0">
+                    <div className="flex items-center justify-between gap-1.5">
+                      <span className="text-[11px] sm:text-xs font-medium text-muted-foreground truncate">
+                        {t.kpi.iOweTitle}
+                      </span>
+                      <ArrowDownLeft className="size-3.5 text-red-600 dark:text-red-400 shrink-0" />
+                    </div>
+                    <p className="text-lg sm:text-2xl font-bold font-mono-num text-red-600 dark:text-red-400 mt-1 tabular-nums">
+                      {formatAmount(
+                        singleCurrencyStats.iOwe,
+                        singleCurrencyStats.currency,
+                        lang,
+                      )}
+                    </p>
+                    <p className="text-[11px] text-muted-foreground mt-0.5 tabular-nums">
+                      {t.kpi.countTo(singleCurrencyStats.iOweCount)}
+                    </p>
+                  </div>
+
+                  <div className="p-3.5 sm:p-4 border-e min-w-0">
+                    <div className="flex items-center justify-between gap-1.5">
+                      <span className="text-[11px] sm:text-xs font-medium text-muted-foreground truncate">
+                        {t.kpi.netBalanceTitle}
+                      </span>
+                      <Scale className="size-3.5 text-muted-foreground shrink-0" />
+                    </div>
+                    <p
+                      className={`text-lg sm:text-2xl font-bold font-mono-num mt-1 tabular-nums ${
+                        singleCurrencyStats.net > 0
                           ? 'text-emerald-600 dark:text-emerald-400'
-                          : singleNet.net < 0
+                          : singleCurrencyStats.net < 0
                             ? 'text-red-600 dark:text-red-400'
                             : 'text-foreground'
                       }`}
                     >
-                      {singleNet.net > 0
+                      {singleCurrencyStats.net > 0
                         ? t.directory.prefixForMe
-                        : singleNet.net < 0
+                        : singleCurrencyStats.net < 0
                           ? t.directory.prefixOnMe
                           : ''}
-                      {formatAmount(Math.abs(singleNet.net), singleNet.currency, lang)}
-                    </div>
-                    <p className="text-[11px] sm:text-xs text-muted-foreground mt-1 truncate">
-                      {singleNet.net > 0
+                      {formatAmount(
+                        Math.abs(singleCurrencyStats.net),
+                        singleCurrencyStats.currency,
+                        lang,
+                      )}
+                    </p>
+                    <p className="text-[11px] text-muted-foreground mt-0.5 truncate">
+                      {singleCurrencyStats.net > 0
                         ? t.kpi.netForMe
-                        : singleNet.net < 0
+                        : singleCurrencyStats.net < 0
                           ? t.kpi.netOnMe
                           : t.kpi.netBalanced}
                     </p>
-                  </>
-                )}
-              </CardContent>
-            </Card>
+                  </div>
 
-            {/* Card 4: Cashflow */}
-            <Card className="min-w-0">
-              <CardHeader className="flex flex-row items-center justify-between pb-1.5 px-4 pt-4">
-                <CardDescription className="text-[11px] sm:text-xs font-medium truncate">
-                  {dashboardStats.isMultiCurrency
-                    ? t.kpi.cashflowTitle
-                    : `${t.kpi.cashflowTitle} (${singleCashflow.currency})`}
-                </CardDescription>
-                <Users className="size-4 text-muted-foreground shrink-0" />
-              </CardHeader>
-              <CardContent className="px-4 pb-4 space-y-1">
-                {dashboardStats.isMultiCurrency ? (
-                  <>
-                    <div className="space-y-1.5">
-                      {dashboardStats.currencyStats.map((c) => (
-                        <div
-                          key={`cf-${c.currency}`}
-                          className="flex flex-wrap items-baseline justify-between gap-x-2 gap-y-0.5 text-[11px] font-mono-num"
-                        >
-                          <span className="font-semibold text-foreground shrink-0">
-                            {c.currency}
-                          </span>
-                          <div className="flex flex-wrap items-baseline gap-x-2">
-                            <span className="text-red-600 dark:text-red-400 whitespace-nowrap">
-                              {t.directory.cardOutPrefix}{' '}
-                              {formatAmount(c.totalGiven, c.currency, lang)}
-                            </span>
-                            <span className="text-emerald-600 dark:text-emerald-400 whitespace-nowrap">
-                              {t.directory.cardInPrefix}{' '}
-                              {formatAmount(c.totalReceived, c.currency, lang)}
-                            </span>
-                          </div>
-                        </div>
-                      ))}
+                  <div className="p-3.5 sm:p-4 min-w-0">
+                    <div className="flex items-center justify-between gap-1.5">
+                      <span className="text-[11px] sm:text-xs font-medium text-muted-foreground truncate">
+                        {t.kpi.cashflowTitle} ({singleCurrencyStats.currency})
+                      </span>
+                      <Users className="size-3.5 text-muted-foreground shrink-0" />
                     </div>
-                    <p className="text-[11px] text-muted-foreground pt-1 border-t tabular-nums truncate">
+                    <div className="mt-1 space-y-0.5 text-xs font-mono-num">
+                      <p className="text-red-600 dark:text-red-400">
+                        {t.directory.cardOutPrefix}:{' '}
+                        {formatAmount(
+                          singleCurrencyStats.totalGiven,
+                          singleCurrencyStats.currency,
+                          lang,
+                        )}
+                      </p>
+                      <p className="text-emerald-600 dark:text-emerald-400">
+                        {t.directory.cardInPrefix}:{' '}
+                        {formatAmount(
+                          singleCurrencyStats.totalReceived,
+                          singleCurrencyStats.currency,
+                          lang,
+                        )}
+                      </p>
+                    </div>
+                    <p className="text-[11px] text-muted-foreground mt-0.5 tabular-nums truncate">
                       {t.kpi.peopleCount(dashboardStats.activeCount)} ·{' '}
                       {t.kpi.txCount(dashboardStats.totalActiveTxCount)}
                     </p>
-                  </>
-                ) : (
-                  <>
-                    <p className="text-xs font-mono-num text-red-600 dark:text-red-400 truncate">
-                      {t.kpi.outLabel}:{' '}
-                      {formatAmount(singleCashflow.totalGiven, singleCashflow.currency, lang)}
-                    </p>
-                    <p className="text-xs font-mono-num text-emerald-600 dark:text-emerald-400 truncate">
-                      {t.kpi.inLabel}:{' '}
-                      {formatAmount(singleCashflow.totalReceived, singleCashflow.currency, lang)}
-                    </p>
-                    <p className="text-[11px] text-muted-foreground pt-0.5 tabular-nums truncate">
-                      {t.kpi.peopleCount(dashboardStats.activeCount)} ·{' '}
-                      {t.kpi.txCount(dashboardStats.totalActiveTxCount)}
-                    </p>
-                  </>
-                )}
-              </CardContent>
-            </Card>
+                  </div>
+                </div>
+              </Card>
+            )}
           </section>
         )}
 
@@ -978,10 +1010,10 @@ export default function App() {
           />
         ) : (
           /* People Directory */
-          <section className="space-y-4 min-w-0">
-            <div className="space-y-3">
-              <div className="flex flex-col md:flex-row md:items-center justify-between gap-2.5">
-                <div className="relative flex-1 md:max-w-md min-w-0">
+          <section className="space-y-3.5 min-w-0">
+            <div className="space-y-2.5">
+              <div className="flex items-center gap-2">
+                <div className="relative flex-1 min-w-0">
                   <Search className="size-4 text-muted-foreground absolute start-3 top-1/2 -translate-y-1/2 pointer-events-none" />
                   <Input
                     type="text"
@@ -992,102 +1024,130 @@ export default function App() {
                   />
                 </div>
 
-                <div className="flex items-center justify-between md:justify-end gap-2">
-                  <div className="flex items-center gap-2">
-                    <Select
-                      value={sortBy}
-                      onValueChange={(val) => val && setSortBy(val as SortOption)}
-                    >
-                      <SelectTrigger className="w-36 sm:w-44 h-10 text-xs">
-                        <SelectValue>
-                          {sortBy === 'recent'
-                            ? t.directory.sortRecent
-                            : sortBy === 'highest_owed'
-                              ? t.directory.sortHighestOwed
-                              : sortBy === 'highest_debt'
-                                ? t.directory.sortHighestDebt
-                                : t.directory.sortName}
-                        </SelectValue>
-                      </SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value="recent">{t.directory.sortRecent}</SelectItem>
-                        <SelectItem value="highest_owed">{t.directory.sortHighestOwed}</SelectItem>
-                        <SelectItem value="highest_debt">{t.directory.sortHighestDebt}</SelectItem>
-                        <SelectItem value="name">{t.directory.sortName}</SelectItem>
-                      </SelectContent>
-                    </Select>
+                <div className="hidden md:block shrink-0">
+                  <Select
+                    value={sortBy}
+                    onValueChange={(val) => val && setSortBy(val as SortOption)}
+                  >
+                    <SelectTrigger className="w-44 h-10 text-xs">
+                      <SelectValue>
+                        {sortBy === 'recent'
+                          ? t.directory.sortRecent
+                          : sortBy === 'highest_owed'
+                            ? t.directory.sortHighestOwed
+                            : sortBy === 'highest_debt'
+                              ? t.directory.sortHighestDebt
+                              : t.directory.sortName}
+                      </SelectValue>
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="recent">{t.directory.sortRecent}</SelectItem>
+                      <SelectItem value="highest_owed">{t.directory.sortHighestOwed}</SelectItem>
+                      <SelectItem value="highest_debt">{t.directory.sortHighestDebt}</SelectItem>
+                      <SelectItem value="name">{t.directory.sortName}</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
 
-                    <div className="hidden md:inline-flex items-center rounded-lg border bg-muted p-0.5 h-10">
-                      <Button
-                        type="button"
-                        variant={viewMode === 'cards' ? 'outline' : 'ghost'}
-                        size="icon-sm"
-                        onClick={() => setViewMode('cards')}
-                        aria-label={t.directory.cardsViewAria}
-                        className={viewMode === 'cards' ? 'bg-background shadow-xs border-0' : ''}
-                      >
-                        <LayoutGrid className="size-4" />
-                      </Button>
-                      <Button
-                        type="button"
-                        variant={viewMode === 'table' ? 'outline' : 'ghost'}
-                        size="icon-sm"
-                        onClick={() => setViewMode('table')}
-                        aria-label={t.directory.tableViewAria}
-                        className={viewMode === 'table' ? 'bg-background shadow-xs border-0' : ''}
-                      >
-                        <Table2 className="size-4" />
-                      </Button>
-                    </div>
-                  </div>
-
+                <div className="hidden md:inline-flex items-center rounded-lg border bg-muted p-0.5 h-10 shrink-0">
                   <Button
                     type="button"
-                    variant="outline"
-                    className="h-10"
-                    onClick={openNewPersonModal}
+                    variant={viewMode === 'cards' ? 'outline' : 'ghost'}
+                    size="icon-sm"
+                    onClick={() => setViewMode('cards')}
+                    aria-label={t.directory.cardsViewAria}
+                    className={viewMode === 'cards' ? 'bg-background shadow-xs border-0' : ''}
                   >
-                    <UserPlus className="size-4" />
-                    <span>{t.directory.addPerson}</span>
+                    <LayoutGrid className="size-4" />
+                  </Button>
+                  <Button
+                    type="button"
+                    variant={viewMode === 'table' ? 'outline' : 'ghost'}
+                    size="icon-sm"
+                    onClick={() => setViewMode('table')}
+                    aria-label={t.directory.tableViewAria}
+                    className={viewMode === 'table' ? 'bg-background shadow-xs border-0' : ''}
+                  >
+                    <Table2 className="size-4" />
                   </Button>
                 </div>
+
+                <Button
+                  type="button"
+                  variant="outline"
+                  className="h-10 px-3 sm:px-3.5 shrink-0"
+                  onClick={openNewPersonModal}
+                >
+                  <UserPlus className="size-4" />
+                  <span className="hidden sm:inline">{t.directory.addPerson}</span>
+                  <span className="sm:hidden">{t.directory.shortAddPerson}</span>
+                </Button>
               </div>
 
-              {/* Filter Tabs */}
-              <div className="flex flex-wrap items-center gap-1.5">
-                {(
-                  [
-                    { id: 'all', label: t.directory.filterAll },
-                    {
-                      id: 'owed_to_me',
-                      label: `${t.directory.filterOwedToMe} (${dashboardStats.peopleWhoOweMeAllCount})`,
-                    },
-                    {
-                      id: 'i_owe',
-                      label: `${t.directory.filterIOwe} (${dashboardStats.peopleIOweAllCount})`,
-                    },
-                    {
-                      id: 'settled',
-                      label: `${t.directory.filterSettled} (${dashboardStats.settledCount})`,
-                    },
-                    {
-                      id: 'overdue',
-                      label: `${t.directory.filterOverdue} (${dashboardStats.overdueCount})`,
-                    },
-                    { id: 'archived', label: t.directory.filterArchived },
-                  ] as { id: PersonFilter; label: string }[]
-                ).map((tab) => (
-                  <Button
-                    key={tab.id}
-                    type="button"
-                    size="sm"
-                    variant={filter === tab.id ? 'default' : 'secondary'}
-                    onClick={() => setFilter(tab.id)}
-                    className="h-8 text-xs"
+              {/* Single-Line Segmented Filter Bar (+ compact Sort on mobile) */}
+              <div className="flex items-center gap-2 min-w-0">
+                <div className="flex-1 min-w-0 flex items-center gap-1 overflow-x-auto no-scrollbar rounded-lg bg-muted/60 p-1 border">
+                  {(
+                    [
+                      { id: 'all', label: t.directory.filterAll },
+                      {
+                        id: 'owed_to_me',
+                        label: `${t.directory.filterOwedToMe} (${dashboardStats.peopleWhoOweMeAllCount})`,
+                      },
+                      {
+                        id: 'i_owe',
+                        label: `${t.directory.filterIOwe} (${dashboardStats.peopleIOweAllCount})`,
+                      },
+                      {
+                        id: 'settled',
+                        label: `${t.directory.filterSettled} (${dashboardStats.settledCount})`,
+                      },
+                      {
+                        id: 'overdue',
+                        label: `${t.directory.filterOverdue} (${dashboardStats.overdueCount})`,
+                      },
+                      { id: 'archived', label: t.directory.filterArchived },
+                    ] as { id: PersonFilter; label: string }[]
+                  ).map((tab) => (
+                    <button
+                      key={tab.id}
+                      type="button"
+                      onClick={() => setFilter(tab.id)}
+                      className={`whitespace-nowrap shrink-0 h-8 px-3 rounded-md text-xs font-medium transition-colors cursor-pointer ${
+                        filter === tab.id
+                          ? 'bg-background text-foreground shadow-xs font-semibold'
+                          : 'text-muted-foreground hover:text-foreground'
+                      }`}
+                    >
+                      {tab.label}
+                    </button>
+                  ))}
+                </div>
+
+                <div className="md:hidden shrink-0">
+                  <Select
+                    value={sortBy}
+                    onValueChange={(val) => val && setSortBy(val as SortOption)}
                   >
-                    {tab.label}
-                  </Button>
-                ))}
+                    <SelectTrigger className="w-[108px] h-10 text-xs">
+                      <SelectValue>
+                        {sortBy === 'recent'
+                          ? t.directory.sortRecent
+                          : sortBy === 'highest_owed'
+                            ? t.directory.sortHighestOwed
+                            : sortBy === 'highest_debt'
+                              ? t.directory.sortHighestDebt
+                              : t.directory.sortName}
+                      </SelectValue>
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="recent">{t.directory.sortRecent}</SelectItem>
+                      <SelectItem value="highest_owed">{t.directory.sortHighestOwed}</SelectItem>
+                      <SelectItem value="highest_debt">{t.directory.sortHighestDebt}</SelectItem>
+                      <SelectItem value="name">{t.directory.sortName}</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
               </div>
             </div>
 
@@ -1477,7 +1537,7 @@ export default function App() {
       {/* Mobile Fixed Bottom Thumb-Zone Navigation Bar */}
       <nav
         aria-label={t.app.navPeople}
-        className="no-print md:hidden fixed bottom-0 inset-x-0 z-40 h-16 border-t bg-background/95 backdrop-blur supports-backdrop-filter:bg-background/80 grid grid-cols-3 items-center px-2"
+        className="no-print md:hidden fixed bottom-0 inset-x-0 z-40 h-14 border-t bg-background/95 backdrop-blur supports-backdrop-filter:bg-background/85 grid grid-cols-3 items-center px-2"
       >
         <button
           type="button"
@@ -1485,14 +1545,14 @@ export default function App() {
             setActiveTab('ledger');
             setSelectedPersonId(null);
           }}
-          className={`flex flex-col items-center justify-center gap-1 h-12 rounded-lg transition-colors cursor-pointer ${
+          className={`flex flex-col items-center justify-center gap-0.5 h-11 rounded-lg transition-colors cursor-pointer ${
             activeTab === 'ledger' && !selectedPerson
               ? 'text-foreground font-semibold'
               : 'text-muted-foreground'
           }`}
         >
-          <Users className="size-5" />
-          <span className="text-[11px]">{t.detail.backToPeople}</span>
+          <Users className="size-4.5" />
+          <span className="text-[11px] whitespace-nowrap">{t.detail.backToPeople}</span>
         </button>
 
         <div className="flex items-center justify-center">
@@ -1500,7 +1560,7 @@ export default function App() {
             type="button"
             size="sm"
             onClick={() => openNewTransactionModal(selectedPerson?.id ?? null, 'given')}
-            className="h-10 px-4 rounded-full shadow-sm"
+            className="h-9 px-4 rounded-lg font-semibold whitespace-nowrap"
           >
             <Plus className="size-4" />
             <span>{t.app.shortOperation}</span>
@@ -1513,14 +1573,14 @@ export default function App() {
             setActiveTab('reports');
             setSelectedPersonId(null);
           }}
-          className={`flex flex-col items-center justify-center gap-1 h-12 rounded-lg transition-colors cursor-pointer ${
+          className={`flex flex-col items-center justify-center gap-0.5 h-11 rounded-lg transition-colors cursor-pointer ${
             activeTab === 'reports' && !selectedPerson
               ? 'text-foreground font-semibold'
               : 'text-muted-foreground'
           }`}
         >
-          <BarChart3 className="size-5" />
-          <span className="text-[11px]">{t.app.navReports}</span>
+          <BarChart3 className="size-4.5" />
+          <span className="text-[11px] whitespace-nowrap">{t.app.navReports}</span>
         </button>
       </nav>
 
