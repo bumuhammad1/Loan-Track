@@ -1,8 +1,9 @@
 import { useState } from 'react';
 import { signInWithPopup } from 'firebase/auth';
-import { HardDrive, Info, Languages, Lock, Moon, Sun } from 'lucide-react';
+import { HardDrive, Info, Languages, Lock, Maximize2, Minimize2, Moon, Sun } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { auth, googleProvider } from '../firebase';
+import { useFullscreen } from '../hooks/useFullscreen';
 import { useI18n } from '../locales';
 import { AboutDialog } from './AboutDialog';
 import { PWAInstallButton } from './PWAInstallButton';
@@ -64,6 +65,9 @@ export function AuthGate({
   onEnterLocalMode,
 }: AuthGateProps) {
   const { t, dir, toggleLang } = useI18n();
+  const { fullscreenSupported, isFullscreen, toggleFullscreen } = useFullscreen(
+    t.app.fullscreenError,
+  );
   const [loading, setLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [aboutOpen, setAboutOpen] = useState(false);
@@ -90,7 +94,7 @@ export function AuthGate({
   return (
     <div
       dir={dir}
-      className="min-h-screen w-full overflow-x-clip bg-background text-foreground flex flex-col"
+      className="min-h-dvh w-full overflow-x-clip bg-background text-foreground flex flex-col"
     >
       <header className="sticky top-0 z-40 w-full border-b bg-background/95 backdrop-blur supports-backdrop-filter:bg-background/60 pt-[env(safe-area-inset-top)]">
         <div className="max-w-6xl mx-auto px-4 sm:px-6 h-14 flex items-center justify-between gap-3">
@@ -114,6 +118,22 @@ export function AuthGate({
               <Languages className="size-4" />
               <span>{t.switchLangLabel}</span>
             </Button>
+
+            {fullscreenSupported && (
+              <Button
+                type="button"
+                variant={isFullscreen ? 'secondary' : 'ghost'}
+                size="icon"
+                className="size-8 sm:size-9"
+                data-fullscreen-toggle="true"
+                onClick={() => void toggleFullscreen()}
+                aria-pressed={isFullscreen}
+                aria-label={isFullscreen ? t.app.exitFullscreen : t.app.enterFullscreen}
+                title={isFullscreen ? t.app.exitFullscreen : t.app.enterFullscreen}
+              >
+                {isFullscreen ? <Minimize2 className="size-4" /> : <Maximize2 className="size-4" />}
+              </Button>
+            )}
 
             <Button
               type="button"

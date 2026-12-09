@@ -72,6 +72,7 @@ import {
 } from '@/components/ui/select';
 import { Toaster } from '@/components/ui/sonner';
 import { auth, db, googleProvider, handleFirestoreError, OperationType } from './firebase';
+import { useFullscreen } from './hooks/useFullscreen';
 import { useI18n } from './locales';
 import {
   addTransaction,
@@ -267,14 +268,36 @@ export default function App() {
     lang,
   };
 
-  const armBackGuard = useCallback(() => {
+  const armBackGuard = useCallback((requireActivation = false) => {
     if (rearmTimerRef.current !== null) {
       window.clearTimeout(rearmTimerRef.current);
       rearmTimerRef.current = null;
     }
-    const historyState = window.history.state as { pwaGuard?: boolean } | null;
-    if (!historyState?.pwaGuard) {
-      window.history.pushState({ pwaGuard: true }, '', window.location.href);
+
+    const hasTransientActivation =
+      typeof navigator !== 'undefined' && 'userActivation' in navigator
+        ? Boolean(navigator.userActivation?.isActive)
+        : true;
+
+    if (requireActivation && !hasTransientActivation) {
+      return;
+    }
+
+    const historyState = window.history.state as {
+      pwaGuard?: boolean;
+      pwaActivated?: boolean;
+    } | null;
+
+    const alreadyArmed =
+      Boolean(historyState?.pwaGuard) &&
+      (!hasTransientActivation || Boolean(historyState?.pwaActivated));
+
+    if (!alreadyArmed) {
+      window.history.pushState(
+        { pwaGuard: true, pwaActivated: hasTransientActivation },
+        '',
+        window.location.href,
+      );
     }
   }, []);
 
@@ -290,7 +313,7 @@ export default function App() {
       archiveSettledDialogOpen
     ) {
       lastBackPressRef.current = 0;
-      armBackGuard();
+      armBackGuard(true);
     }
   }, [
     selectedPersonId,
@@ -305,12 +328,18 @@ export default function App() {
   ]);
 
   useEffect(() => {
-    armBackGuard();
+    const initialState = window.history.state as { pwaGuard?: boolean; pwaBase?: boolean } | null;
+    if (!initialState?.pwaGuard && !initialState?.pwaBase) {
+      window.history.replaceState(
+        { ...(initialState || {}), pwaBase: true },
+        '',
+        window.location.href,
+      );
+    }
 
     const handleUserActivation = () => {
-      if (lastBackPressRef.current === 0) {
-        armBackGuard();
-      }
+      lastBackPressRef.current = 0;
+      armBackGuard(true);
     };
 
     const handlePopState = () => {
@@ -321,39 +350,39 @@ export default function App() {
         setPersonModalOpen(false);
         setEditingPerson(null);
         lastBackPressRef.current = 0;
-        armBackGuard();
+        armBackGuard(false);
         return;
       }
       if (state.txModalOpen) {
         setTxModalOpen(false);
         setEditingTx(null);
         lastBackPressRef.current = 0;
-        armBackGuard();
+        armBackGuard(false);
         return;
       }
       if (state.offsetModalOpen) {
         setOffsetModalOpen(false);
         setOffsetInitialPersonId(null);
         lastBackPressRef.current = 0;
-        armBackGuard();
+        armBackGuard(false);
         return;
       }
       if (state.archiveSettledDialogOpen) {
         setArchiveSettledDialogOpen(false);
         lastBackPressRef.current = 0;
-        armBackGuard();
+        armBackGuard(false);
         return;
       }
       if (state.accountModalOpen) {
         setAccountModalOpen(false);
         lastBackPressRef.current = 0;
-        armBackGuard();
+        armBackGuard(false);
         return;
       }
       if (state.aboutOpen) {
         setAboutOpen(false);
         lastBackPressRef.current = 0;
-        armBackGuard();
+        armBackGuard(false);
         return;
       }
 
@@ -362,7 +391,7 @@ export default function App() {
         setSelectedPersonId(null);
         setActiveTab('home');
         lastBackPressRef.current = 0;
-        armBackGuard();
+        armBackGuard(false);
         return;
       }
 
@@ -379,20 +408,24 @@ export default function App() {
       rearmTimerRef.current = window.setTimeout(() => {
         rearmTimerRef.current = null;
         lastBackPressRef.current = 0;
-        armBackGuard();
+        armBackGuard(false);
       }, 2600);
     };
 
-    window.addEventListener('pointerdown', handleUserActivation, { passive: true });
-    window.addEventListener('keydown', handleUserActivation);
+    window.addEventListener('pointerup', handleUserActivation, { capture: true, passive: true });
+    window.addEventListener('touchend', handleUserActivation, { capture: true, passive: true });
+    window.addEventListener('click', handleUserActivation, { capture: true, passive: true });
+    window.addEventListener('keydown', handleUserActivation, { capture: true });
     window.addEventListener('popstate', handlePopState);
     return () => {
       if (rearmTimerRef.current !== null) {
         window.clearTimeout(rearmTimerRef.current);
         rearmTimerRef.current = null;
       }
-      window.removeEventListener('pointerdown', handleUserActivation);
-      window.removeEventListener('keydown', handleUserActivation);
+      window.removeEventListener('pointerup', handleUserActivation, true);
+      window.removeEventListener('touchend', handleUserActivation, true);
+      window.removeEventListener('click', handleUserActivation, true);
+      window.removeEventListener('keydown', handleUserActivation, true);
       window.removeEventListener('popstate', handlePopState);
     };
   }, [armBackGuard]);
@@ -418,71 +451,12 @@ export default function App() {
     }
   }, [darkMode]);
 
-  // Immersive Fullscreen API support (hides browser UI & status bar on Android browsers/PWAs)
-  const fullscreenSupported =
-    typeof document !== 'undefined' &&
-    Boolean(
-      document.fullscreenEnabled ||
-        (document as Document & { webkitFullscreenEnabled?: boolean }).webkitFullscreenEnabled,
-    );
-
-  const [isFullscreen, setIsFullscreen] = useState<boolean>(() => {
-    if (typeof document === 'undefined') return false;
-    return Boolean(
-      document.fullscreenElement ||
-        (document as Document & { webkitFullscreenElement?: Element | null }).webkitFullscreenElement,
-    );
-  });
-
-  useEffect(() => {
-    const handleFullscreenChange = () => {
-      setIsFullscreen(
-        Boolean(
-          document.fullscreenElement ||
-            (document as Document & { webkitFullscreenElement?: Element | null })
-              .webkitFullscreenElement,
-        ),
-      );
-    };
-    document.addEventListener('fullscreenchange', handleFullscreenChange);
-    document.addEventListener('webkitfullscreenchange', handleFullscreenChange);
-    return () => {
-      document.removeEventListener('fullscreenchange', handleFullscreenChange);
-      document.removeEventListener('webkitfullscreenchange', handleFullscreenChange);
-    };
-  }, []);
-
-  const handleToggleFullscreen = useCallback(async () => {
-    const doc = document as Document & {
-      webkitFullscreenElement?: Element | null;
-      webkitExitFullscreen?: () => Promise<void> | void;
-    };
-    const rootEl = document.documentElement as HTMLElement & {
-      webkitRequestFullscreen?: () => Promise<void> | void;
-    };
-    try {
-      const currentlyFull = Boolean(doc.fullscreenElement || doc.webkitFullscreenElement);
-      if (currentlyFull) {
-        if (doc.exitFullscreen) {
-          await doc.exitFullscreen();
-        } else if (doc.webkitExitFullscreen) {
-          await doc.webkitExitFullscreen();
-        }
-      } else if (rootEl.requestFullscreen) {
-        try {
-          await rootEl.requestFullscreen({ navigationUI: 'hide' });
-        } catch {
-          await rootEl.requestFullscreen();
-        }
-      } else if (rootEl.webkitRequestFullscreen) {
-        await rootEl.webkitRequestFullscreen();
-      } else {
-        toast.error(t.app.fullscreenError);
-      }
-    } catch {
-      toast.error(t.app.fullscreenError);
-    }
-  }, [t.app.fullscreenError]);
+  // Immersive Fullscreen API support (auto-enters on first mobile tap + 1-tap toggle)
+  const {
+    fullscreenSupported,
+    isFullscreen,
+    toggleFullscreen: handleToggleFullscreen,
+  } = useFullscreen(t.app.fullscreenError);
 
   // Network online/offline listeners
   useEffect(() => {
@@ -1396,7 +1370,7 @@ export default function App() {
     return (
       <div
         dir={dir}
-        className="min-h-screen bg-background text-muted-foreground flex items-center justify-center text-sm"
+        className="min-h-dvh bg-background text-muted-foreground flex items-center justify-center text-sm"
       >
         {t.app.checkingAuth}
       </div>
@@ -1423,7 +1397,7 @@ export default function App() {
   return (
     <div
       dir={dir}
-      className="min-h-screen w-full overflow-x-clip bg-background text-foreground flex flex-col"
+      className="min-h-dvh w-full overflow-x-clip bg-background text-foreground flex flex-col"
     >
       {/* Top Bar */}
       <header className="no-print md:sticky md:top-0 z-40 w-full border-b bg-background/95 backdrop-blur supports-backdrop-filter:bg-background/60 pt-[env(safe-area-inset-top)]">
@@ -1489,7 +1463,7 @@ export default function App() {
           )}
 
           {/* Actions */}
-          <div className="flex items-center gap-1 sm:gap-1.5 shrink-0">
+          <div className="flex items-center gap-0.5 sm:gap-1.5 shrink-0">
             {!isCloudUnavailable && (
               <Button
                 type="button"
@@ -1509,7 +1483,7 @@ export default function App() {
               type="button"
               variant={hideAmounts ? 'secondary' : 'ghost'}
               size="icon"
-              className="size-9"
+              className="size-8 sm:size-9"
               onClick={() => setHideAmounts((prev) => !prev)}
               aria-pressed={hideAmounts}
               aria-label={hideAmounts ? t.app.showNumbersAria : t.app.hideNumbersAria}
@@ -1522,7 +1496,7 @@ export default function App() {
               type="button"
               variant="ghost"
               size="sm"
-              className="h-9 px-2 text-xs font-medium"
+              className="h-8 sm:h-9 px-1.5 sm:px-2 text-xs font-medium"
               onClick={toggleLang}
               aria-label={t.switchLangAria}
             >
@@ -1530,11 +1504,27 @@ export default function App() {
               <span>{t.switchLangLabel}</span>
             </Button>
 
+            {fullscreenSupported && (
+              <Button
+                type="button"
+                variant={isFullscreen ? 'secondary' : 'ghost'}
+                size="icon"
+                className="size-8 sm:size-9"
+                data-fullscreen-toggle="true"
+                onClick={() => void handleToggleFullscreen()}
+                aria-pressed={isFullscreen}
+                aria-label={isFullscreen ? t.app.exitFullscreen : t.app.enterFullscreen}
+                title={isFullscreen ? t.app.exitFullscreen : t.app.enterFullscreen}
+              >
+                {isFullscreen ? <Minimize2 className="size-4" /> : <Maximize2 className="size-4" />}
+              </Button>
+            )}
+
             <Button
               type="button"
               variant="ghost"
               size="icon"
-              className="size-9"
+              className="size-8 sm:size-9"
               onClick={() => setDarkMode((prev) => !prev)}
               aria-label={darkMode ? t.app.toggleLight : t.app.toggleDark}
             >
@@ -1547,7 +1537,7 @@ export default function App() {
                   <Button
                     variant="ghost"
                     size="icon"
-                    className="size-9 rounded-full"
+                    className="size-8 sm:size-9 rounded-full"
                     aria-label={t.app.accountMenu}
                   />
                 }
@@ -1623,7 +1613,10 @@ export default function App() {
                       <span>{t.app.aboutApp}</span>
                     </DropdownMenuItem>
                     {fullscreenSupported && (
-                      <DropdownMenuItem onClick={() => void handleToggleFullscreen()}>
+                      <DropdownMenuItem
+                        data-fullscreen-toggle="true"
+                        onClick={() => void handleToggleFullscreen()}
+                      >
                         {isFullscreen ? (
                           <Minimize2 className="size-4" />
                         ) : (
@@ -1666,7 +1659,10 @@ export default function App() {
                       <span>{t.app.aboutApp}</span>
                     </DropdownMenuItem>
                     {fullscreenSupported && (
-                      <DropdownMenuItem onClick={() => void handleToggleFullscreen()}>
+                      <DropdownMenuItem
+                        data-fullscreen-toggle="true"
+                        onClick={() => void handleToggleFullscreen()}
+                      >
                         {isFullscreen ? (
                           <Minimize2 className="size-4" />
                         ) : (

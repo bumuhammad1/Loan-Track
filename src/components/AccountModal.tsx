@@ -291,6 +291,7 @@ export function AccountModal({
                     type="button"
                     variant={isFullscreen ? 'secondary' : 'outline'}
                     size="sm"
+                    data-fullscreen-toggle="true"
                     onClick={onToggleFullscreen}
                     className="h-9 gap-2 text-xs"
                   >
