@@ -6,8 +6,13 @@ import {defineConfig} from 'vite';
 import {VitePWA} from 'vite-plugin-pwa';
 
 export default defineConfig(() => {
+  const isGitHubPages =
+    process.env.GITHUB_ACTIONS === 'true' ||
+    process.argv.some((arg) => arg.includes('/Loan-Track/'));
+  const base = process.env.VITE_BASE_PATH || (isGitHubPages ? '/Loan-Track/' : '/');
+
   return {
-    base: '/Loan-Track/',
+    base,
     plugins: [
       react(),
       tailwindcss(),
@@ -15,7 +20,7 @@ export default defineConfig(() => {
         registerType: 'autoUpdate',
         includeAssets: ['apple-touch-icon.png', 'icon.svg'],
         manifest: {
-          id: '/Loan-Track/',
+          id: base,
           name: 'Loan Ledger | دفتر القروض',
           short_name: 'دفتر القروض',
           description:
@@ -23,8 +28,8 @@ export default defineConfig(() => {
           theme_color: '#0f172a',
           background_color: '#ffffff',
           display: 'standalone',
-          start_url: '/Loan-Track/',
-          scope: '/Loan-Track/',
+          start_url: base,
+          scope: base,
           icons: [
             {
               src: 'pwa-192x192.png',

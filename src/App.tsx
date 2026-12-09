@@ -119,6 +119,7 @@ import {
 } from './types/ledger';
 import { buildCurrencyCatalog } from './utils/currencies';
 import {
+  formatAmount,
   fromCents,
   getRelationLabel,
   isDateDueSoon,
@@ -218,8 +219,10 @@ export default function App() {
   const [offsetInitialPersonId, setOffsetInitialPersonId] = useState<string | null>(null);
   const [aboutOpen, setAboutOpen] = useState(false);
 
-  // Double-back to exit handler for PWA
+  // Hardware back navigation handler for mobile browsers & installed PWA:
+  // 1) Close open modal -> 2) Return to Home -> 3) On Home: warn once, exit natively on next press
   const lastBackPressRef = useRef<number>(0);
+  const rearmTimerRef = useRef<number | null>(null);
   const navStateRef = useRef({
     selectedPersonId,
     activeTab,
@@ -239,8 +242,47 @@ export default function App() {
     lang,
   };
 
+  const armBackGuard = useCallback(() => {
+    if (rearmTimerRef.current !== null) {
+      window.clearTimeout(rearmTimerRef.current);
+      rearmTimerRef.current = null;
+    }
+    const historyState = window.history.state as { pwaGuard?: boolean } | null;
+    if (!historyState?.pwaGuard) {
+      window.history.pushState({ pwaGuard: true }, '', window.location.href);
+    }
+  }, []);
+
   useEffect(() => {
-    window.history.pushState(null, '', window.location.href);
+    if (
+      selectedPersonId ||
+      activeTab !== 'home' ||
+      personModalOpen ||
+      txModalOpen ||
+      offsetModalOpen ||
+      aboutOpen
+    ) {
+      lastBackPressRef.current = 0;
+      armBackGuard();
+    }
+  }, [
+    selectedPersonId,
+    activeTab,
+    personModalOpen,
+    txModalOpen,
+    offsetModalOpen,
+    aboutOpen,
+    armBackGuard,
+  ]);
+
+  useEffect(() => {
+    armBackGuard();
+
+    const handleUserActivation = () => {
+      if (lastBackPressRef.current === 0) {
+        armBackGuard();
+      }
+    };
 
     const handlePopState = () => {
       const state = navStateRef.current;
@@ -249,55 +291,70 @@ export default function App() {
       if (state.personModalOpen) {
         setPersonModalOpen(false);
         setEditingPerson(null);
-        window.history.pushState(null, '', window.location.href);
+        lastBackPressRef.current = 0;
+        armBackGuard();
         return;
       }
       if (state.txModalOpen) {
         setTxModalOpen(false);
         setEditingTx(null);
-        window.history.pushState(null, '', window.location.href);
+        lastBackPressRef.current = 0;
+        armBackGuard();
         return;
       }
       if (state.offsetModalOpen) {
         setOffsetModalOpen(false);
         setOffsetInitialPersonId(null);
-        window.history.pushState(null, '', window.location.href);
+        lastBackPressRef.current = 0;
+        armBackGuard();
         return;
       }
       if (state.aboutOpen) {
         setAboutOpen(false);
-        window.history.pushState(null, '', window.location.href);
+        lastBackPressRef.current = 0;
+        armBackGuard();
         return;
       }
 
-      // 2. Return from person details or sub-tabs to Home
-      if (state.selectedPersonId) {
+      // 2. Return from person details or sub-tabs directly to Home
+      if (state.selectedPersonId || state.activeTab !== 'home') {
         setSelectedPersonId(null);
-        window.history.pushState(null, '', window.location.href);
-        return;
-      }
-      if (state.activeTab !== 'home') {
         setActiveTab('home');
-        window.history.pushState(null, '', window.location.href);
+        lastBackPressRef.current = 0;
+        armBackGuard();
         return;
       }
 
-      // 3. On Home screen: require double press within 2 seconds to exit
-      const now = Date.now();
-      if (now - lastBackPressRef.current < 2000) {
-        window.history.back();
-      } else {
-        lastBackPressRef.current = now;
-        toast(state.lang === 'ar' ? 'اضغط مرة أخرى للخروج' : 'Press back again to exit', {
-          duration: 2000,
-        });
-        window.history.pushState(null, '', window.location.href);
+      // 3. On Home screen: first press warns and leaves history unarmed for 2.5s
+      // so the next press exits the PWA/tab natively; re-arms if user stays.
+      lastBackPressRef.current = Date.now();
+      toast(state.lang === 'ar' ? 'اضغط مرة أخرى للخروج' : 'Press back again to exit', {
+        duration: 2500,
+      });
+
+      if (rearmTimerRef.current !== null) {
+        window.clearTimeout(rearmTimerRef.current);
       }
+      rearmTimerRef.current = window.setTimeout(() => {
+        rearmTimerRef.current = null;
+        lastBackPressRef.current = 0;
+        armBackGuard();
+      }, 2600);
     };
 
+    window.addEventListener('pointerdown', handleUserActivation, { passive: true });
+    window.addEventListener('keydown', handleUserActivation);
     window.addEventListener('popstate', handlePopState);
-    return () => window.removeEventListener('popstate', handlePopState);
-  }, []);
+    return () => {
+      if (rearmTimerRef.current !== null) {
+        window.clearTimeout(rearmTimerRef.current);
+        rearmTimerRef.current = null;
+      }
+      window.removeEventListener('pointerdown', handleUserActivation);
+      window.removeEventListener('keydown', handleUserActivation);
+      window.removeEventListener('popstate', handlePopState);
+    };
+  }, [armBackGuard]);
 
   // Dark / Light theme
   const [darkMode, setDarkMode] = useState<boolean>(() => {
@@ -1747,30 +1804,56 @@ export default function App() {
                   </Card>
                 ) : (
                   <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-                    {filteredPeople.map((person) => (
-                      <button
-                        key={person.id}
-                        type="button"
-                        aria-label={t.directory.openDetailsAria(person.name)}
-                        onClick={() => setSelectedPersonId(person.id)}
-                        className="text-start rounded-xl border bg-card text-card-foreground shadow-xs hover:border-foreground/30 hover:bg-muted/30 transition-colors cursor-pointer p-4 flex items-center justify-between gap-3 min-w-0"
-                      >
-                        <div className="flex items-center gap-3 min-w-0">
-                          <Avatar className="shrink-0">
-                            <AvatarFallback className="font-semibold">
-                              {person.name.trim().slice(0, 2)}
-                            </AvatarFallback>
-                          </Avatar>
-                          <span className="text-base font-semibold truncate">{person.name}</span>
-                        </div>
+                    {filteredPeople.map((person) => {
+                      const isOwedToMe = person.netBalance > 0;
+                      const isIOwe = person.netBalance < 0;
+                      const netAbs = Math.abs(person.netBalance);
+                      const statusColor = isOwedToMe
+                        ? 'text-emerald-600 dark:text-emerald-400'
+                        : isIOwe
+                          ? 'text-red-600 dark:text-red-400'
+                          : 'text-muted-foreground';
+                      const statusLabel = isOwedToMe
+                        ? t.directory.cardOwedToMe
+                        : isIOwe
+                          ? t.directory.cardIOwe
+                          : t.directory.cardSettled;
 
-                        {dir === 'rtl' ? (
-                          <ChevronLeft className="size-4 text-muted-foreground shrink-0" />
-                        ) : (
-                          <ChevronRight className="size-4 text-muted-foreground shrink-0" />
-                        )}
-                      </button>
-                    ))}
+                      return (
+                        <button
+                          key={person.id}
+                          type="button"
+                          aria-label={t.directory.openDetailsAria(person.name)}
+                          onClick={() => setSelectedPersonId(person.id)}
+                          className="text-start rounded-xl border bg-card text-card-foreground shadow-xs hover:border-foreground/30 hover:bg-muted/30 transition-colors cursor-pointer p-4 flex items-center justify-between gap-3 min-w-0"
+                        >
+                          <div className="flex items-center gap-3 min-w-0">
+                            <Avatar className="shrink-0">
+                              <AvatarFallback className="font-semibold">
+                                {person.name.trim().slice(0, 2)}
+                              </AvatarFallback>
+                            </Avatar>
+                            <span className="text-base font-semibold truncate">{person.name}</span>
+                          </div>
+
+                          <div className="flex items-center gap-2 shrink-0">
+                            <div className="text-end leading-tight space-y-0.5">
+                              <p className={`text-[11px] font-medium ${statusColor}`}>
+                                {statusLabel}
+                              </p>
+                              <p className={`text-sm font-bold font-mono-num ${statusColor}`}>
+                                {formatAmount(netAbs, person.currency, lang, hideAmounts, currencyCatalog)}
+                              </p>
+                            </div>
+                            {dir === 'rtl' ? (
+                              <ChevronLeft className="size-4 text-muted-foreground shrink-0" />
+                            ) : (
+                              <ChevronRight className="size-4 text-muted-foreground shrink-0" />
+                            )}
+                          </div>
+                        </button>
+                      );
+                    })}
                   </div>
                 )}
               </section>
@@ -1910,4 +1993,4 @@ export default function App() {
       <Toaster theme={darkMode ? 'dark' : 'light'} position="top-center" dir={dir} />
     </div>
   );
-      }
+}

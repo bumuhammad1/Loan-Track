@@ -137,6 +137,9 @@ export interface LocaleMessages {
     prefixOnMe: string;
     cardOutPrefix: string;
     cardInPrefix: string;
+    cardOwedToMe: string;
+    cardIOwe: string;
+    cardSettled: string;
     overduePrefix: string;
     duePrefix: string;
     personFallback: string;
@@ -546,8 +549,8 @@ export const arMessages: LocaleMessages = {
     aboutLink: 'النبذة التعريفية عن التطبيق',
     aboutDialogTitle: 'النبذة التعريفية',
     aboutCloseBtn: 'إغلاق',
-    feat1Title: 'واجهة رئيسية هادئة',
-    feat1Desc: 'تُعرض الأسماء فقط في القائمة، وعند فتح أي شخص يظهر الكشف التفصيلي كاملاً.',
+    feat1Title: 'بطاقات مختصرة وكشف تفصيلي',
+    feat1Desc: 'تظهر في الرئيسية أسماء الأشخاص مع صافي الرصيد لكل شخص فقط، وعند الدخول يظهر الكشف التفصيلي كاملاً.',
     feat2Title: 'أمان من الحذف العرضي',
     feat2Desc: 'سلة محذوفات كاملة مع زر تراجع فوري وسجل أنشطة يوثّق كل حركة.',
     feat3Title: 'عملات عالمية وخصوصية',
@@ -616,6 +619,9 @@ export const arMessages: LocaleMessages = {
     prefixOnMe: 'عليّ ',
     cardOutPrefix: 'صادر',
     cardInPrefix: 'وارد',
+    cardOwedToMe: 'لي عنده',
+    cardIOwe: 'له عندي',
+    cardSettled: 'مصفّى',
     overduePrefix: 'متأخر: ',
     duePrefix: 'السداد: ',
     personFallback: 'جهة اتصال',
