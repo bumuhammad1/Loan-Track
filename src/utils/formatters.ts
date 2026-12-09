@@ -154,6 +154,55 @@ export function getRelationLabel(raw: string, lang: Language = 'ar'): string {
   return raw.trim() || messages.directory.personFallback;
 }
 
+export function normalizePersonName(name: string): string {
+  return name
+    .trim()
+    .replace(/[\u064B-\u065F\u0670\u0640]/g, '')
+    .replace(/[أإآٱ]/g, 'ا')
+    .replace(/ى/g, 'ي')
+    .replace(/ة/g, 'ه')
+    .replace(/\s+/g, ' ')
+    .toLowerCase();
+}
+
+export function findDuplicatePeople(
+  name: string,
+  people: Person[],
+  excludePersonId?: string,
+): Person[] {
+  const target = normalizePersonName(name);
+  if (!target) return [];
+  return people.filter(
+    (p) => p.id !== excludePersonId && normalizePersonName(p.name) === target,
+  );
+}
+
+export function getNameInitials(name: string, fallback = '?'): string {
+  const parts = name
+    .trim()
+    .split(/\s+/)
+    .map((part) => part.replace(/^[^\p{L}\p{N}]+/u, ''))
+    .filter(Boolean);
+
+  if (parts.length === 0) {
+    const firstRaw = Array.from(name.trim())[0];
+    return firstRaw ? firstRaw.toUpperCase() : fallback;
+  }
+
+  const first = Array.from(parts[0])[0] ?? '';
+  if (parts.length === 1) {
+    return first.toUpperCase() || fallback;
+  }
+
+  const second = Array.from(parts[1])[0] ?? '';
+  if (!second) {
+    return first.toUpperCase() || fallback;
+  }
+
+  const hasArabic = /[\u0600-\u06FF]/.test(first + second);
+  return hasArabic ? `${first} ${second}` : `${first}${second}`.toUpperCase();
+}
+
 export function buildWhatsAppUrl(phone: string, text: string): string {
   const rawDigits = phone.replace(/[^\d]/g, '');
   const internationalDigits = rawDigits.startsWith('00') ? rawDigits.slice(2) : rawDigits;

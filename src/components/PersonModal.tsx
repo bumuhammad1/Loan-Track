@@ -1,4 +1,5 @@
-import { useState, type FormEvent } from 'react';
+import { useMemo, useState, type FormEvent } from 'react';
+import { AlertTriangle } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import {
   Dialog,
@@ -31,7 +32,13 @@ import type {
   SaveCustomCurrencyInput,
   UpdatePersonInput,
 } from '../services/ledgerService';
-import { getRelationLabel, normalizeRelationKey } from '../utils/formatters';
+import {
+  findDuplicatePeople,
+  formatAmount,
+  getCurrencySymbol,
+  getRelationLabel,
+  normalizeRelationKey,
+} from '../utils/formatters';
 import { CurrencyCombobox } from './CurrencyCombobox';
 
 interface PersonModalProps {
@@ -40,6 +47,9 @@ interface PersonModalProps {
   defaultCurrency: CurrencyCode;
   catalog: CurrencyDefinition[];
   editingPerson?: Person | null;
+  existingPeople?: Person[];
+  hideAmounts?: boolean;
+  onSelectExistingPerson?: (person: Person) => Promise<void> | void;
   onSave: (data: CreatePersonInput | UpdatePersonInput) => Promise<void>;
   onCreateCustomCurrency: (input: SaveCustomCurrencyInput) => Promise<CurrencyCode>;
 }
@@ -50,6 +60,9 @@ export function PersonModal({
   defaultCurrency,
   catalog,
   editingPerson,
+  existingPeople = [],
+  hideAmounts = false,
+  onSelectExistingPerson,
   onSave,
   onCreateCustomCurrency,
 }: PersonModalProps) {
@@ -68,7 +81,38 @@ export function PersonModal({
   const [notes, setNotes] = useState(editingPerson?.notes ?? '');
   const [isArchived, setIsArchived] = useState(editingPerson?.isArchived ?? false);
   const [saving, setSaving] = useState(false);
+  const [selectingPersonId, setSelectingPersonId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+
+  const duplicateMatches = useMemo(
+    () => (editingPerson ? [] : findDuplicatePeople(name, existingPeople)),
+    [editingPerson, name, existingPeople],
+  );
+
+  const formatMatchSummary = (match: Person) => {
+    const balancePart =
+      match.netBalance > 0
+        ? `${t.directory.prefixForMe}${formatAmount(match.netBalance, match.currency, lang, hideAmounts, catalog)}`
+        : match.netBalance < 0
+          ? `${t.directory.prefixOnMe}${formatAmount(Math.abs(match.netBalance), match.currency, lang, hideAmounts, catalog)}`
+          : `${t.detail.balSettled} (${getCurrencySymbol(match.currency, lang, catalog)})`;
+    return match.isArchived
+      ? `${balancePart} · ${t.personModal.duplicateArchivedTag}`
+      : balancePart;
+  };
+
+  const handlePickExisting = async (person: Person) => {
+    if (!onSelectExistingPerson) return;
+    setSelectingPersonId(person.id);
+    setError(null);
+    try {
+      await onSelectExistingPerson(person);
+    } catch {
+      setError(t.personModal.errSaveFailed);
+    } finally {
+      setSelectingPersonId(null);
+    }
+  };
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
@@ -126,6 +170,50 @@ export function PersonModal({
               autoFocus
               className="h-10"
             />
+            {duplicateMatches.length > 0 && (
+              <div className="rounded-xl border border-amber-500/40 bg-amber-500/10 p-3 space-y-2 text-xs">
+                <div className="flex items-start gap-2">
+                  <AlertTriangle className="size-4 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
+                  <div className="space-y-0.5 min-w-0">
+                    <p className="font-semibold text-foreground">{t.personModal.duplicateTitle}</p>
+                    <p className="text-[11px] text-muted-foreground leading-snug">
+                      {t.personModal.duplicateHint}
+                    </p>
+                  </div>
+                </div>
+                <div className="space-y-1.5">
+                  {duplicateMatches.map((match) => (
+                    <div
+                      key={match.id}
+                      className="flex items-center justify-between gap-2 rounded-lg border bg-background/85 px-2.5 py-2"
+                    >
+                      <div className="min-w-0">
+                        <p className="font-semibold text-foreground truncate">{match.name}</p>
+                        <p className="text-[11px] text-muted-foreground font-mono-num truncate">
+                          {formatMatchSummary(match)}
+                        </p>
+                      </div>
+                      {onSelectExistingPerson && (
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="xs"
+                          disabled={saving || selectingPersonId !== null}
+                          onClick={() => handlePickExisting(match)}
+                          className="h-7 px-2.5 shrink-0"
+                        >
+                          {selectingPersonId === match.id
+                            ? t.personModal.saving
+                            : match.isArchived
+                              ? t.personModal.unarchiveAndOpenBtn
+                              : t.personModal.useExistingBtn}
+                        </Button>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">

@@ -1,10 +1,13 @@
 import { useMemo, useState, type FormEvent } from 'react';
 import {
+  AlertTriangle,
   ArrowDownLeft,
   ArrowLeft,
   ArrowLeftRight,
   ArrowRight,
   ArrowUpRight,
+  ChevronDown,
+  SlidersHorizontal,
   UserPlus,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -39,7 +42,12 @@ import {
   type TransactionCategory,
   type TransactionDirection,
 } from '../types/ledger';
-import { formatAmount, getCurrencySymbol, roundMoney } from '../utils/formatters';
+import {
+  findDuplicatePeople,
+  formatAmount,
+  getCurrencySymbol,
+  roundMoney,
+} from '../utils/formatters';
 import {
   computeProjectedBalance,
   type SaveCustomCurrencyInput,
@@ -51,6 +59,7 @@ interface TransactionModalProps {
   isOpen: boolean;
   onClose: () => void;
   people: Person[];
+  allPeople?: Person[];
   defaultCurrency: CurrencyCode;
   catalog: CurrencyDefinition[];
   hideAmounts: boolean;
@@ -59,6 +68,7 @@ interface TransactionModalProps {
   editingTransaction?: LoanTransaction | null;
   onSave: (data: TransactionInput) => Promise<void>;
   onCreateQuickPerson: (name: string, currency: CurrencyCode) => Promise<string>;
+  onEnsurePersonActive?: (person: Person) => Promise<void>;
   onCreateCustomCurrency: (input: SaveCustomCurrencyInput) => Promise<CurrencyCode>;
   onOpenOffset?: () => void;
 }
@@ -72,6 +82,7 @@ export function TransactionModal({
   isOpen,
   onClose,
   people,
+  allPeople,
   defaultCurrency,
   catalog,
   hideAmounts,
@@ -80,6 +91,7 @@ export function TransactionModal({
   editingTransaction,
   onSave,
   onCreateQuickPerson,
+  onEnsurePersonActive,
   onCreateCustomCurrency,
   onOpenOffset,
 }: TransactionModalProps) {
@@ -87,6 +99,8 @@ export function TransactionModal({
   const [personId, setPersonId] = useState(
     editingTransaction?.personId ?? preselectedPersonId ?? people[0]?.id ?? '',
   );
+  const [activatedMatches, setActivatedMatches] = useState<Person[]>([]);
+  const [selectingExistingId, setSelectingExistingId] = useState<string | null>(null);
   const [newPersonName, setNewPersonName] = useState('');
   const [newPersonCurrency, setNewPersonCurrency] = useState<CurrencyCode>(defaultCurrency);
   const [showQuickAddPerson, setShowQuickAddPerson] = useState(people.length === 0);
@@ -109,10 +123,29 @@ export function TransactionModal({
       : toLocalDateTimeInput(new Date()),
   );
   const [dueDate, setDueDate] = useState(editingTransaction?.dueDate ?? '');
+  const [showExtraFields, setShowExtraFields] = useState(Boolean(editingTransaction));
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const selectedPerson = people.find((p) => p.id === personId);
+  const availablePeople = useMemo(() => {
+    const map = new Map<string, Person>();
+    for (const p of people) {
+      map.set(p.id, p);
+    }
+    for (const p of activatedMatches) {
+      if (!map.has(p.id)) {
+        map.set(p.id, p);
+      }
+    }
+    return Array.from(map.values());
+  }, [people, activatedMatches]);
+
+  const quickDuplicateMatches = useMemo(() => {
+    if (editingTransaction || !showQuickAddPerson) return [];
+    return findDuplicatePeople(newPersonName, allPeople ?? availablePeople);
+  }, [editingTransaction, showQuickAddPerson, newPersonName, allPeople, availablePeople]);
+
+  const selectedPerson = availablePeople.find((p) => p.id === personId);
   const activeCurrency: CurrencyCode = showQuickAddPerson
     ? newPersonCurrency
     : (selectedPerson?.currency ?? defaultCurrency);
@@ -130,6 +163,26 @@ export function TransactionModal({
       return `${t.directory.prefixOnMe}${formatAmount(Math.abs(balance), currency, activeLang, hideAmounts, catalog)}`;
     }
     return `${t.detail.balSettled} (${formatAmount(0, currency, activeLang, hideAmounts, catalog)})`;
+  };
+
+  const handleUseExistingMatch = async (match: Person) => {
+    setSelectingExistingId(match.id);
+    setError(null);
+    try {
+      if (match.isArchived && onEnsurePersonActive) {
+        await onEnsurePersonActive(match);
+      }
+      setActivatedMatches((prev) =>
+        prev.some((p) => p.id === match.id) ? prev : [...prev, { ...match, isArchived: false }],
+      );
+      setPersonId(match.id);
+      setShowQuickAddPerson(false);
+      setNewPersonName('');
+    } catch {
+      setError(t.txModal.errSaveFailed);
+    } finally {
+      setSelectingExistingId(null);
+    }
   };
 
   const projectedBalance = useMemo(() => {
@@ -275,7 +328,7 @@ export function TransactionModal({
             <div className="space-y-2">
               <div className="flex items-center justify-between gap-2">
                 <Label>{t.txModal.personLabel}</Label>
-                {people.length > 0 && (
+                {availablePeople.length > 0 && (
                   <Button
                     type="button"
                     variant="link"
@@ -302,6 +355,51 @@ export function TransactionModal({
                     required
                     className="h-10"
                   />
+                  {quickDuplicateMatches.length > 0 && (
+                    <div className="rounded-xl border border-amber-500/40 bg-amber-500/10 p-3 space-y-2 text-xs">
+                      <div className="flex items-start gap-2">
+                        <AlertTriangle className="size-4 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
+                        <div className="space-y-0.5 min-w-0">
+                          <p className="font-semibold text-foreground">
+                            {t.txModal.duplicateTitle}
+                          </p>
+                          <p className="text-[11px] text-muted-foreground leading-snug">
+                            {t.txModal.duplicateHint}
+                          </p>
+                        </div>
+                      </div>
+                      <div className="space-y-1.5">
+                        {quickDuplicateMatches.map((match) => (
+                          <div
+                            key={match.id}
+                            className="flex items-center justify-between gap-2 rounded-lg border bg-background/85 px-2.5 py-2"
+                          >
+                            <div className="min-w-0">
+                              <p className="font-semibold text-foreground truncate">{match.name}</p>
+                              <p className="text-[11px] text-muted-foreground font-mono-num truncate">
+                                {formatSignedBalanceLabel(match.netBalance, match.currency, lang)}
+                                {match.isArchived ? ` · ${t.personModal.duplicateArchivedTag}` : ''}
+                              </p>
+                            </div>
+                            <Button
+                              type="button"
+                              variant="outline"
+                              size="xs"
+                              disabled={saving || selectingExistingId !== null}
+                              onClick={() => handleUseExistingMatch(match)}
+                              className="h-7 px-2.5 shrink-0"
+                            >
+                              {selectingExistingId === match.id
+                                ? t.txModal.saving
+                                : match.isArchived
+                                  ? t.txModal.unarchiveAndSelectBtn
+                                  : t.txModal.useExistingQuickBtn}
+                            </Button>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
                   <CurrencyCombobox
                     value={newPersonCurrency}
                     onChange={setNewPersonCurrency}
@@ -319,7 +417,7 @@ export function TransactionModal({
                   <SelectTrigger className="w-full h-10">
                     <SelectValue>
                       {(() => {
-                        const found = people.find((p) => p.id === personId);
+                        const found = availablePeople.find((p) => p.id === personId);
                         return found
                           ? `${found.name} (${getCurrencySymbol(found.currency, lang, catalog)})`
                           : t.txModal.choosePersonPlaceholder;
@@ -327,7 +425,7 @@ export function TransactionModal({
                     </SelectValue>
                   </SelectTrigger>
                   <SelectContent>
-                    {people.map((p) => (
+                    {availablePeople.map((p) => (
                       <SelectItem key={p.id} value={p.id}>
                         {p.name} ({getCurrencySymbol(p.currency, lang, catalog)})
                       </SelectItem>
@@ -461,75 +559,111 @@ export function TransactionModal({
             </div>
           </div>
 
-          {/* Category & Payment Method */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <div className="space-y-2">
-              <Label>{t.txModal.categoryLabel}</Label>
-              <Select
-                value={category}
-                onValueChange={(val) => val && setCategory(val as TransactionCategory)}
-              >
-                <SelectTrigger className="w-full h-10">
-                  <SelectValue>{t.categories[category] ?? category}</SelectValue>
-                </SelectTrigger>
-                <SelectContent>
-                  {CATEGORY_KEYS.map((key) => (
-                    <SelectItem key={key} value={key}>
-                      {t.categories[key]}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-
-            <div className="space-y-2">
-              <Label>{t.txModal.paymentMethodLabel}</Label>
-              <Select
-                value={paymentMethod}
-                onValueChange={(val) => val && setPaymentMethod(val as PaymentMethod)}
-              >
-                <SelectTrigger className="w-full h-10">
-                  <SelectValue>
+          {/* Collapsible Additional Details (Category, Payment Method, Date/Time & Due Date) */}
+          <div className="space-y-3 pt-1">
+            <button
+              type="button"
+              aria-expanded={showExtraFields}
+              onClick={() => setShowExtraFields((prev) => !prev)}
+              className="w-full flex items-center justify-between gap-2 rounded-xl border bg-muted/30 hover:bg-muted/50 px-3.5 py-2.5 text-xs transition-colors cursor-pointer"
+            >
+              <span className="inline-flex items-center gap-2 font-medium text-foreground">
+                <SlidersHorizontal className="size-3.5 text-muted-foreground shrink-0" />
+                <span>
+                  {showExtraFields ? t.txModal.moreDetailsHide : t.txModal.moreDetailsShow}
+                </span>
+              </span>
+              <span className="inline-flex items-center gap-2 text-[11px] text-muted-foreground min-w-0">
+                {!showExtraFields && (
+                  <span className="truncate">
+                    {t.categories[category] ?? category} ·{' '}
                     {paymentMethod === 'mada'
                       ? t.paymentMethods.debit_card
                       : (t.paymentMethods[paymentMethod] ?? paymentMethod)}
-                  </SelectValue>
-                </SelectTrigger>
-                <SelectContent>
-                  {PAYMENT_METHOD_KEYS.map((key) => (
-                    <SelectItem key={key} value={key}>
-                      {t.paymentMethods[key]}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-          </div>
+                    {dueDate ? ` · ${dueDate}` : ''}
+                  </span>
+                )}
+                <ChevronDown
+                  className={`size-4 shrink-0 transition-transform ${
+                    showExtraFields ? 'rotate-180' : ''
+                  }`}
+                />
+              </span>
+            </button>
 
-          {/* Date/Time & Due Date */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <div className="space-y-2">
-              <Label htmlFor="tx-occurred-at">{t.txModal.occurredAtLabel}</Label>
-              <Input
-                id="tx-occurred-at"
-                type="datetime-local"
-                value={occurredAtStr}
-                onChange={(e) => setOccurredAtStr(e.target.value)}
-                required
-                className="h-10 font-mono-num"
-              />
-            </div>
+            {showExtraFields && (
+              <div className="space-y-4 rounded-xl border bg-muted/20 p-3.5">
+                {/* Category & Payment Method */}
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <div className="space-y-2">
+                    <Label>{t.txModal.categoryLabel}</Label>
+                    <Select
+                      value={category}
+                      onValueChange={(val) => val && setCategory(val as TransactionCategory)}
+                    >
+                      <SelectTrigger className="w-full h-10 bg-background">
+                        <SelectValue>{t.categories[category] ?? category}</SelectValue>
+                      </SelectTrigger>
+                      <SelectContent>
+                        {CATEGORY_KEYS.map((key) => (
+                          <SelectItem key={key} value={key}>
+                            {t.categories[key]}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
 
-            <div className="space-y-2">
-              <Label htmlFor="tx-due-date">{t.txModal.dueDateLabel}</Label>
-              <Input
-                id="tx-due-date"
-                type="date"
-                value={dueDate}
-                onChange={(e) => setDueDate(e.target.value)}
-                className="h-10 font-mono-num"
-              />
-            </div>
+                  <div className="space-y-2">
+                    <Label>{t.txModal.paymentMethodLabel}</Label>
+                    <Select
+                      value={paymentMethod}
+                      onValueChange={(val) => val && setPaymentMethod(val as PaymentMethod)}
+                    >
+                      <SelectTrigger className="w-full h-10 bg-background">
+                        <SelectValue>
+                          {paymentMethod === 'mada'
+                            ? t.paymentMethods.debit_card
+                            : (t.paymentMethods[paymentMethod] ?? paymentMethod)}
+                        </SelectValue>
+                      </SelectTrigger>
+                      <SelectContent>
+                        {PAYMENT_METHOD_KEYS.map((key) => (
+                          <SelectItem key={key} value={key}>
+                            {t.paymentMethods[key]}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
+                </div>
+
+                {/* Date/Time & Due Date */}
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <div className="space-y-2">
+                    <Label htmlFor="tx-occurred-at">{t.txModal.occurredAtLabel}</Label>
+                    <Input
+                      id="tx-occurred-at"
+                      type="datetime-local"
+                      value={occurredAtStr}
+                      onChange={(e) => setOccurredAtStr(e.target.value)}
+                      className="h-10 font-mono-num bg-background"
+                    />
+                  </div>
+
+                  <div className="space-y-2">
+                    <Label htmlFor="tx-due-date">{t.txModal.dueDateLabel}</Label>
+                    <Input
+                      id="tx-due-date"
+                      type="date"
+                      value={dueDate}
+                      onChange={(e) => setDueDate(e.target.value)}
+                      className="h-10 font-mono-num bg-background"
+                    />
+                  </div>
+                </div>
+              </div>
+            )}
           </div>
 
           {error && <p className="text-sm text-destructive">{error}</p>}

@@ -12,6 +12,7 @@ import {
 } from 'firebase/firestore';
 import { toast } from 'sonner';
 import {
+  Archive,
   ArrowLeftRight,
   BarChart3,
   ChevronLeft,
@@ -30,12 +31,23 @@ import {
   RefreshCw,
   Scale,
   Search,
+  SlidersHorizontal,
   Sun,
   UserPlus,
   Users,
   WifiOff,
   X,
 } from 'lucide-react';
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '@/components/ui/alert-dialog';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
 import { Card, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -61,6 +73,7 @@ import { auth, db, googleProvider, handleFirestoreError, OperationType } from '.
 import { useI18n } from './locales';
 import {
   addTransaction,
+  archiveSettledPeople,
   clearActivityLogs,
   computeLedgerSummary,
   createPerson,
@@ -89,6 +102,7 @@ import {
   clearLocalStore,
   loadLocalStore,
   localAddTransaction,
+  localArchiveSettledPeople,
   localClearActivityLogs,
   localCreatePerson,
   localDeletePersonAndTransactions,
@@ -121,6 +135,7 @@ import { buildCurrencyCatalog } from './utils/currencies';
 import {
   formatAmount,
   fromCents,
+  getNameInitials,
   getRelationLabel,
   isDateDueSoon,
   isDateOverdue,
@@ -140,6 +155,7 @@ import { OffsetModal } from './components/OffsetModal';
 import { PersonDetailView } from './components/PersonDetailView';
 import { ReportsView } from './components/ReportsView';
 import { ActivityTrashView } from './components/ActivityTrashView';
+import { AccountModal } from './components/AccountModal';
 import { AboutDialog } from './components/AboutDialog';
 import { OfflineIndicator, PWAInstallButton } from './components/PWAInstallButton';
 
@@ -218,6 +234,9 @@ export default function App() {
   const [offsetModalOpen, setOffsetModalOpen] = useState(false);
   const [offsetInitialPersonId, setOffsetInitialPersonId] = useState<string | null>(null);
   const [aboutOpen, setAboutOpen] = useState(false);
+  const [accountModalOpen, setAccountModalOpen] = useState(false);
+  const [archiveSettledDialogOpen, setArchiveSettledDialogOpen] = useState(false);
+  const [archivingSettled, setArchivingSettled] = useState(false);
 
   // Hardware back navigation handler for mobile browsers & installed PWA:
   // 1) Close open modal -> 2) Return to Home -> 3) On Home: warn once, exit natively on next press
@@ -229,7 +248,9 @@ export default function App() {
     personModalOpen,
     txModalOpen,
     offsetModalOpen,
+    accountModalOpen,
     aboutOpen,
+    archiveSettledDialogOpen,
     lang,
   });
   navStateRef.current = {
@@ -238,7 +259,9 @@ export default function App() {
     personModalOpen,
     txModalOpen,
     offsetModalOpen,
+    accountModalOpen,
     aboutOpen,
+    archiveSettledDialogOpen,
     lang,
   };
 
@@ -260,7 +283,9 @@ export default function App() {
       personModalOpen ||
       txModalOpen ||
       offsetModalOpen ||
-      aboutOpen
+      accountModalOpen ||
+      aboutOpen ||
+      archiveSettledDialogOpen
     ) {
       lastBackPressRef.current = 0;
       armBackGuard();
@@ -271,7 +296,9 @@ export default function App() {
     personModalOpen,
     txModalOpen,
     offsetModalOpen,
+    accountModalOpen,
     aboutOpen,
+    archiveSettledDialogOpen,
     armBackGuard,
   ]);
 
@@ -305,6 +332,18 @@ export default function App() {
       if (state.offsetModalOpen) {
         setOffsetModalOpen(false);
         setOffsetInitialPersonId(null);
+        lastBackPressRef.current = 0;
+        armBackGuard();
+        return;
+      }
+      if (state.archiveSettledDialogOpen) {
+        setArchiveSettledDialogOpen(false);
+        lastBackPressRef.current = 0;
+        armBackGuard();
+        return;
+      }
+      if (state.accountModalOpen) {
+        setAccountModalOpen(false);
         lastBackPressRef.current = 0;
         armBackGuard();
         return;
@@ -758,18 +797,76 @@ export default function App() {
       ? currencyFilter
       : null;
 
+  const archivedCount = useMemo(
+    () => effectivePeople.filter((p) => p.isArchived).length,
+    [effectivePeople],
+  );
+
+  const visibleFilterTabs = useMemo(() => {
+    const tabs: { id: PersonFilter; label: string }[] = [
+      { id: 'all', label: t.directory.filterAll },
+    ];
+    if (dashboardStats.peopleWhoOweMeAllCount > 0) {
+      tabs.push({
+        id: 'owed_to_me',
+        label: `${t.directory.filterOwedToMe} (${dashboardStats.peopleWhoOweMeAllCount})`,
+      });
+    }
+    if (dashboardStats.peopleIOweAllCount > 0) {
+      tabs.push({
+        id: 'i_owe',
+        label: `${t.directory.filterIOwe} (${dashboardStats.peopleIOweAllCount})`,
+      });
+    }
+    if (dashboardStats.settledCount > 0) {
+      tabs.push({
+        id: 'settled',
+        label: `${t.directory.filterSettled} (${dashboardStats.settledCount})`,
+      });
+    }
+    if (dashboardStats.overdueCount > 0) {
+      tabs.push({
+        id: 'overdue',
+        label: `${t.directory.filterOverdue} (${dashboardStats.overdueCount})`,
+      });
+    }
+    if (archivedCount > 0) {
+      tabs.push({
+        id: 'archived',
+        label: `${t.directory.filterArchived} (${archivedCount})`,
+      });
+    }
+    return tabs;
+  }, [
+    t.directory.filterAll,
+    t.directory.filterOwedToMe,
+    t.directory.filterIOwe,
+    t.directory.filterSettled,
+    t.directory.filterOverdue,
+    t.directory.filterArchived,
+    dashboardStats.peopleWhoOweMeAllCount,
+    dashboardStats.peopleIOweAllCount,
+    dashboardStats.settledCount,
+    dashboardStats.overdueCount,
+    archivedCount,
+  ]);
+
+  const activeFilter: PersonFilter = visibleFilterTabs.some((tab) => tab.id === filter)
+    ? filter
+    : 'all';
+
   const filteredPeople = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
 
     return effectivePeople
       .filter((p) => {
         if (activeCurrencyFilter && p.currency !== activeCurrencyFilter) return false;
-        if (filter === 'archived') return p.isArchived;
+        if (activeFilter === 'archived') return p.isArchived;
         if (p.isArchived) return false;
-        if (filter === 'owed_to_me') return p.netBalance > 0;
-        if (filter === 'i_owe') return p.netBalance < 0;
-        if (filter === 'settled') return p.netBalance === 0;
-        if (filter === 'overdue') return isDateOverdue(p.dueDate, p.netBalance);
+        if (activeFilter === 'owed_to_me') return p.netBalance > 0;
+        if (activeFilter === 'i_owe') return p.netBalance < 0;
+        if (activeFilter === 'settled') return p.netBalance === 0;
+        if (activeFilter === 'overdue') return isDateOverdue(p.dueDate, p.netBalance);
         return true;
       })
       .filter((p) => {
@@ -796,7 +893,7 @@ export default function App() {
   }, [
     effectivePeople,
     activeCurrencyFilter,
-    filter,
+    activeFilter,
     sortBy,
     searchQuery,
     transactionsByPerson,
@@ -927,6 +1024,31 @@ export default function App() {
     await updateDefaultCurrency(uid, currency);
   };
 
+  const handleConfirmArchiveSettled = async () => {
+    setArchivingSettled(true);
+    try {
+      let archivedTotal = 0;
+      if (isLocalMode) {
+        const res = localArchiveSettledPeople(localStateRef.current);
+        commitLocalState(res.next);
+        archivedTotal = res.count;
+      } else if (uid) {
+        archivedTotal = await archiveSettledPeople(uid, effectivePeople);
+      }
+      setArchiveSettledDialogOpen(false);
+      if (filter === 'settled') {
+        setFilter('all');
+      }
+      if (archivedTotal > 0) {
+        toast.success(t.directory.archiveSettledSuccess(archivedTotal));
+      }
+    } catch {
+      toast.error(t.directory.archiveSettledError);
+    } finally {
+      setArchivingSettled(false);
+    }
+  };
+
   const openNewPersonModal = () => {
     setEditingPerson(null);
     setPersonModalOpen(true);
@@ -1051,6 +1173,27 @@ export default function App() {
       currency,
       dueDate: '',
     });
+  };
+
+  const handleEnsurePersonActive = async (person: Person) => {
+    if (!person.isArchived) return;
+    if (isLocalMode) {
+      commitLocalState(localTogglePersonArchive(localStateRef.current, person, false));
+      return;
+    }
+    if (!uid) throw new Error('Not authenticated');
+    await togglePersonArchive(uid, person, false);
+  };
+
+  const handleSelectExistingPersonFromModal = async (person: Person) => {
+    if (person.isArchived) {
+      await handleEnsurePersonActive(person);
+      toast.success(t.detail.unarchiveSuccess);
+    }
+    setPersonModalOpen(false);
+    setEditingPerson(null);
+    setSelectedPersonId(person.id);
+    setActiveTab('home');
   };
 
   const handleRestoreTrashItem = useCallback(
@@ -1203,7 +1346,7 @@ export default function App() {
 
   const userInitials = isLocalMode
     ? 'L'
-    : (user?.displayName || user?.email || 'U').slice(0, 2).toUpperCase();
+    : getNameInitials(user?.displayName || user?.email || 'U', 'U');
 
   return (
     <div
@@ -1341,29 +1484,49 @@ export default function App() {
                   {!isLocalMode && user?.photoURL && (
                     <AvatarImage src={user.photoURL} alt={user.displayName || ''} />
                   )}
-                  <AvatarFallback>
+                  <AvatarFallback className="text-[10px] font-semibold whitespace-nowrap">
                     {isLocalMode ? <HardDrive className="size-3.5" /> : userInitials}
                   </AvatarFallback>
                 </Avatar>
               </DropdownMenuTrigger>
-              <DropdownMenuContent align="end" className="w-64">
+              <DropdownMenuContent align="end" className="w-68">
                 <DropdownMenuGroup>
-                  <DropdownMenuLabel className="font-normal py-2">
-                    <div className="flex flex-col space-y-1">
-                      <p className="text-sm font-medium leading-none">
-                        {isLocalMode
-                          ? t.app.localModeLabel
-                          : user?.displayName || t.app.personalAccount}
-                      </p>
-                      <p dir={isLocalMode ? dir : 'ltr'} className="text-xs text-muted-foreground font-mono-num truncate">
-                        {isLocalMode ? t.app.localAccountSubtitle : user?.email}
-                      </p>
+                  <DropdownMenuLabel className="font-normal py-2.5">
+                    <div className="flex items-center gap-2.5 min-w-0 text-start">
+                      <Avatar className="size-9 shrink-0">
+                        {!isLocalMode && user?.photoURL && (
+                          <AvatarImage src={user.photoURL} alt={user.displayName || ''} />
+                        )}
+                        <AvatarFallback className="text-xs font-semibold whitespace-nowrap bg-primary/10 text-primary">
+                          {isLocalMode ? <HardDrive className="size-4" /> : userInitials}
+                        </AvatarFallback>
+                      </Avatar>
+                      <div className="min-w-0 flex-1 space-y-0.5 text-start">
+                        <p className="text-sm font-semibold leading-tight truncate">
+                          {isLocalMode
+                            ? t.app.localModeLabel
+                            : user?.displayName || t.app.personalAccount}
+                        </p>
+                        <p className="text-xs text-muted-foreground font-mono-num truncate text-start">
+                          {isLocalMode ? (
+                            t.app.localAccountSubtitle
+                          ) : (
+                            <span dir="ltr" className="inline-block max-w-full truncate">
+                              {user?.email}
+                            </span>
+                          )}
+                        </p>
+                      </div>
                     </div>
                   </DropdownMenuLabel>
                 </DropdownMenuGroup>
                 <DropdownMenuSeparator />
                 {isLocalMode ? (
                   <>
+                    <DropdownMenuItem onClick={() => setAccountModalOpen(true)}>
+                      <SlidersHorizontal className="size-4" />
+                      <span>{t.app.accountAndBackups}</span>
+                    </DropdownMenuItem>
                     <DropdownMenuItem onClick={handleConnectGoogle}>
                       <Cloud className="size-4" />
                       <span>{t.app.switchToGoogle}</span>
@@ -1395,6 +1558,12 @@ export default function App() {
                   </>
                 ) : (
                   <>
+                    {!isCloudUnavailable && (
+                      <DropdownMenuItem onClick={() => setAccountModalOpen(true)}>
+                        <SlidersHorizontal className="size-4" />
+                        <span>{t.app.accountAndBackups}</span>
+                      </DropdownMenuItem>
+                    )}
                     {!isCloudUnavailable && canOffsetAny && (
                       <DropdownMenuItem onClick={() => openOffsetModal(selectedPerson?.id ?? null)}>
                         <ArrowLeftRight className="size-4" />
@@ -1615,18 +1784,12 @@ export default function App() {
               />
             ) : activeTab === 'reports' ? (
               <ReportsView
-                userEmail={user?.email || ''}
-                isLocalMode={isLocalMode}
                 defaultCurrency={defaultCurrency}
                 catalog={currencyCatalog}
-                customCurrencies={customCurrencies}
                 hideAmounts={hideAmounts}
                 overviewStats={dashboardStats}
                 people={effectivePeople}
                 transactions={transactions}
-                onChangeDefaultCurrency={handleChangeDefaultCurrency}
-                onCreateCustomCurrency={handleCreateCustomCurrency}
-                onImportJsonBackup={handleImportJsonBackup}
                 onSelectPerson={(personId) => {
                   setSelectedPersonId(personId);
                   setActiveTab('home');
@@ -1695,70 +1858,64 @@ export default function App() {
                     </Button>
                   </div>
 
-                  {/* Single-Line Segmented Filter Bar (+ compact Sort on mobile) */}
-                  <div className="flex items-center gap-2 min-w-0">
-                    <div className="flex-1 min-w-0 flex items-center gap-1 overflow-x-auto no-scrollbar rounded-lg bg-muted/60 p-1 border">
-                      {(
-                        [
-                          { id: 'all', label: t.directory.filterAll },
-                          {
-                            id: 'owed_to_me',
-                            label: `${t.directory.filterOwedToMe} (${dashboardStats.peopleWhoOweMeAllCount})`,
-                          },
-                          {
-                            id: 'i_owe',
-                            label: `${t.directory.filterIOwe} (${dashboardStats.peopleIOweAllCount})`,
-                          },
-                          {
-                            id: 'settled',
-                            label: `${t.directory.filterSettled} (${dashboardStats.settledCount})`,
-                          },
-                          {
-                            id: 'overdue',
-                            label: `${t.directory.filterOverdue} (${dashboardStats.overdueCount})`,
-                          },
-                          { id: 'archived', label: t.directory.filterArchived },
-                        ] as { id: PersonFilter; label: string }[]
-                      ).map((tab) => (
-                        <button
-                          key={tab.id}
-                          type="button"
-                          onClick={() => setFilter(tab.id)}
-                          className={`whitespace-nowrap shrink-0 h-8 px-3 rounded-md text-xs font-medium transition-colors cursor-pointer ${
-                            filter === tab.id
-                              ? 'bg-background text-foreground shadow-xs font-semibold'
-                              : 'text-muted-foreground hover:text-foreground'
-                          }`}
+                  {/* Single-Line Segmented Filter Bar (+ compact Sort on mobile + Archive Settled) */}
+                  <div className="flex flex-col sm:flex-row sm:items-center gap-2 min-w-0">
+                    <div className="flex-1 min-w-0 flex items-center gap-2">
+                      <div className="flex-1 min-w-0 flex items-center gap-1 overflow-x-auto no-scrollbar rounded-lg bg-muted/60 p-1 border">
+                        {visibleFilterTabs.map((tab) => (
+                          <button
+                            key={tab.id}
+                            type="button"
+                            onClick={() => setFilter(tab.id)}
+                            className={`whitespace-nowrap shrink-0 h-8 px-3 rounded-md text-xs font-medium transition-colors cursor-pointer ${
+                              activeFilter === tab.id
+                                ? 'bg-background text-foreground shadow-xs font-semibold'
+                                : 'text-muted-foreground hover:text-foreground'
+                            }`}
+                          >
+                            {tab.label}
+                          </button>
+                        ))}
+                      </div>
+
+                      <div className="md:hidden shrink-0">
+                        <Select
+                          value={sortBy}
+                          onValueChange={(val) => val && setSortBy(val as SortOption)}
                         >
-                          {tab.label}
-                        </button>
-                      ))}
+                          <SelectTrigger className="w-[108px] h-10 text-xs">
+                            <SelectValue>
+                              {sortBy === 'recent'
+                                ? t.directory.sortRecent
+                                : sortBy === 'highest_owed'
+                                  ? t.directory.sortHighestOwed
+                                  : sortBy === 'highest_debt'
+                                    ? t.directory.sortHighestDebt
+                                    : t.directory.sortName}
+                            </SelectValue>
+                          </SelectTrigger>
+                          <SelectContent>
+                            <SelectItem value="recent">{t.directory.sortRecent}</SelectItem>
+                            <SelectItem value="highest_owed">{t.directory.sortHighestOwed}</SelectItem>
+                            <SelectItem value="highest_debt">{t.directory.sortHighestDebt}</SelectItem>
+                            <SelectItem value="name">{t.directory.sortName}</SelectItem>
+                          </SelectContent>
+                        </Select>
+                      </div>
                     </div>
 
-                    <div className="md:hidden shrink-0">
-                      <Select
-                        value={sortBy}
-                        onValueChange={(val) => val && setSortBy(val as SortOption)}
+                    {dashboardStats.settledCount > 0 && (
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        onClick={() => setArchiveSettledDialogOpen(true)}
+                        className="h-9 sm:h-10 px-3 text-xs shrink-0 self-start sm:self-auto"
                       >
-                        <SelectTrigger className="w-[108px] h-10 text-xs">
-                          <SelectValue>
-                            {sortBy === 'recent'
-                              ? t.directory.sortRecent
-                              : sortBy === 'highest_owed'
-                                ? t.directory.sortHighestOwed
-                                : sortBy === 'highest_debt'
-                                  ? t.directory.sortHighestDebt
-                                  : t.directory.sortName}
-                          </SelectValue>
-                        </SelectTrigger>
-                        <SelectContent>
-                          <SelectItem value="recent">{t.directory.sortRecent}</SelectItem>
-                          <SelectItem value="highest_owed">{t.directory.sortHighestOwed}</SelectItem>
-                          <SelectItem value="highest_debt">{t.directory.sortHighestDebt}</SelectItem>
-                          <SelectItem value="name">{t.directory.sortName}</SelectItem>
-                        </SelectContent>
-                      </Select>
-                    </div>
+                        <Archive className="size-3.5" />
+                        <span>{t.directory.archiveSettledBtn(dashboardStats.settledCount)}</span>
+                      </Button>
+                    )}
                   </div>
                 </div>
 
@@ -1819,21 +1976,29 @@ export default function App() {
                           ? t.directory.cardIOwe
                           : t.directory.cardSettled;
 
+                      const avatarTint = isOwedToMe
+                        ? 'bg-emerald-500/12 text-emerald-700 dark:text-emerald-300'
+                        : isIOwe
+                          ? 'bg-red-500/12 text-red-700 dark:text-red-300'
+                          : 'bg-muted text-muted-foreground';
+
                       return (
                         <button
                           key={person.id}
                           type="button"
                           aria-label={t.directory.openDetailsAria(person.name)}
                           onClick={() => setSelectedPersonId(person.id)}
-                          className="text-start rounded-xl border bg-card text-card-foreground shadow-xs hover:border-foreground/30 hover:bg-muted/30 transition-colors cursor-pointer p-4 flex items-center justify-between gap-3 min-w-0"
+                          className="text-start rounded-xl border bg-card text-card-foreground shadow-xs hover:border-foreground/30 hover:bg-muted/30 active:scale-[0.99] transition-all cursor-pointer p-3.5 sm:p-4 flex items-center justify-between gap-3 min-w-0"
                         >
                           <div className="flex items-center gap-3 min-w-0">
-                            <Avatar className="shrink-0">
-                              <AvatarFallback className="font-semibold">
-                                {person.name.trim().slice(0, 2)}
+                            <Avatar className="size-9 shrink-0">
+                              <AvatarFallback className={`text-xs font-semibold whitespace-nowrap ${avatarTint}`}>
+                                {getNameInitials(person.name)}
                               </AvatarFallback>
                             </Avatar>
-                            <span className="text-base font-semibold truncate">{person.name}</span>
+                            <span className="text-[15px] font-semibold leading-snug truncate">
+                              {person.name}
+                            </span>
                           </div>
 
                           <div className="flex items-center gap-2 shrink-0">
@@ -1841,7 +2006,7 @@ export default function App() {
                               <p className={`text-[11px] font-medium ${statusColor}`}>
                                 {statusLabel}
                               </p>
-                              <p className={`text-sm font-bold font-mono-num ${statusColor}`}>
+                              <p className={`text-[15px] font-bold font-mono-num tabular-nums ${statusColor}`}>
                                 {formatAmount(netAbs, person.currency, lang, hideAmounts, currencyCatalog)}
                               </p>
                             </div>
@@ -1945,6 +2110,9 @@ export default function App() {
           defaultCurrency={defaultCurrency}
           catalog={currencyCatalog}
           editingPerson={editingPerson}
+          existingPeople={effectivePeople}
+          hideAmounts={hideAmounts}
+          onSelectExistingPerson={handleSelectExistingPersonFromModal}
           onSave={handleSavePerson}
           onCreateCustomCurrency={handleCreateCustomCurrency}
         />
@@ -1959,6 +2127,7 @@ export default function App() {
             setEditingTx(null);
           }}
           people={effectivePeople.filter((p) => !p.isArchived || p.id === txModalPersonId)}
+          allPeople={effectivePeople}
           defaultCurrency={defaultCurrency}
           catalog={currencyCatalog}
           hideAmounts={hideAmounts}
@@ -1967,6 +2136,7 @@ export default function App() {
           editingTransaction={editingTx}
           onSave={handleSaveTransaction}
           onCreateQuickPerson={handleQuickCreatePerson}
+          onEnsurePersonActive={handleEnsurePersonActive}
           onCreateCustomCurrency={handleCreateCustomCurrency}
           onOpenOffset={canOffsetAny ? () => openOffsetModal(txModalPersonId) : undefined}
         />
@@ -1987,6 +2157,53 @@ export default function App() {
           onConfirmOffset={handleConfirmOffset}
         />
       )}
+
+      <AlertDialog
+        open={archiveSettledDialogOpen}
+        onOpenChange={(open) => !archivingSettled && setArchiveSettledDialogOpen(open)}
+      >
+        <AlertDialogContent dir={dir} className="w-[calc(100%-2rem)] sm:max-w-sm">
+          <AlertDialogHeader>
+            <AlertDialogTitle>
+              {t.directory.archiveSettledDialogTitle(dashboardStats.settledCount)}
+            </AlertDialogTitle>
+            <AlertDialogDescription>{t.directory.archiveSettledDialogDesc}</AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={archivingSettled}>{t.detail.cancel}</AlertDialogCancel>
+            <AlertDialogAction disabled={archivingSettled} onClick={handleConfirmArchiveSettled}>
+              {archivingSettled
+                ? t.directory.archivingSettledBtn
+                : t.directory.archiveSettledConfirmBtn}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      <AccountModal
+        isOpen={accountModalOpen}
+        onClose={() => setAccountModalOpen(false)}
+        userName={user?.displayName || ''}
+        userEmail={user?.email || ''}
+        userPhotoUrl={user?.photoURL || ''}
+        isLocalMode={isLocalMode}
+        defaultCurrency={defaultCurrency}
+        catalog={currencyCatalog}
+        customCurrencies={customCurrencies}
+        people={effectivePeople}
+        transactions={transactions}
+        onChangeDefaultCurrency={handleChangeDefaultCurrency}
+        onCreateCustomCurrency={handleCreateCustomCurrency}
+        onImportJsonBackup={handleImportJsonBackup}
+        onConnectGoogle={handleConnectGoogle}
+        onSignOutOrLeave={() => {
+          if (isLocalMode) {
+            handleLeaveLocalMode();
+          } else {
+            void signOut(auth);
+          }
+        }}
+      />
 
       <AboutDialog open={aboutOpen} onOpenChange={setAboutOpen} />
       <OfflineIndicator isLocalMode={isLocalMode} />

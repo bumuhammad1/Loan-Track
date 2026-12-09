@@ -369,6 +369,44 @@ export async function togglePersonArchive(
   }
 }
 
+export async function archiveSettledPeople(
+  uid: string,
+  peopleToArchive: Person[],
+): Promise<number> {
+  const targets = peopleToArchive.filter((p) => !p.isArchived && p.netBalance === 0);
+  if (targets.length === 0) return 0;
+
+  const path = `users/${uid}/people`;
+  const CHUNK_SIZE = 200;
+
+  try {
+    const now = serverTimestamp();
+    for (let i = 0; i < targets.length; i += CHUNK_SIZE) {
+      const chunk = targets.slice(i, i + CHUNK_SIZE);
+      const batch = writeBatch(db);
+      for (const person of chunk) {
+        batch.update(doc(db, 'users', uid, 'people', person.id), {
+          isArchived: true,
+          updatedAt: now,
+        });
+        queueActivityLog(batch, uid, {
+          action: 'person_archived',
+          personId: person.id,
+          personName: person.name,
+          summary: '',
+          amount: 0,
+          currency: person.currency,
+          direction: 'none',
+        });
+      }
+      await batch.commit();
+    }
+    return targets.length;
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, path);
+  }
+}
+
 export async function deletePersonAndTransactions(
   uid: string,
   person: Person,

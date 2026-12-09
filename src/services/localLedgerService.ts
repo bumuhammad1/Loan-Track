@@ -372,6 +372,58 @@ export function localTogglePersonArchive(
   });
 }
 
+export function localArchiveSettledPeople(state: LocalLedgerState): {
+  next: LocalLedgerState;
+  count: number;
+} {
+  const now = Timestamp.now();
+  const archivedPeople: Person[] = [];
+  const people = state.people.map((p) => {
+    if (p.isArchived) return p;
+    const pTxs = state.transactions.filter((tx) => tx.personId === p.id);
+    const summary = computeLedgerSummary(pTxs);
+    if (summary.netBalance !== 0) return p;
+    const updated: Person = {
+      ...p,
+      netBalance: 0,
+      totalGiven: summary.totalGiven,
+      totalReceived: summary.totalReceived,
+      transactionCount: summary.transactionCount,
+      dueDate: '',
+      isArchived: true,
+      updatedAt: now,
+    };
+    archivedPeople.push(updated);
+    return updated;
+  });
+
+  if (archivedPeople.length === 0) {
+    return { next: state, count: 0 };
+  }
+
+  let activityLogs = state.activityLogs;
+  for (const person of archivedPeople) {
+    activityLogs = pushActivityLog(activityLogs, {
+      action: 'person_archived',
+      personId: person.id,
+      personName: person.name,
+      summary: '',
+      amount: 0,
+      currency: person.currency,
+      direction: 'none',
+    });
+  }
+
+  return {
+    next: persistLocalStore({
+      ...state,
+      people,
+      activityLogs,
+    }),
+    count: archivedPeople.length,
+  };
+}
+
 export function localAddTransaction(
   state: LocalLedgerState,
   input: TransactionInput,

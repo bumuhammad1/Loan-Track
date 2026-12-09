@@ -1,28 +1,11 @@
-import { useMemo, useRef, useState, type ChangeEvent } from 'react';
-import { toast } from 'sonner';
+import { useMemo, useState } from 'react';
 import {
   ArrowDownLeft,
   ArrowUpRight,
   CalendarClock,
-  Download,
-  FileJson,
-  Globe,
-  HardDrive,
   Search,
-  Upload,
   X,
 } from 'lucide-react';
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from '@/components/ui/alert-dialog';
-import { Button } from '@/components/ui/button';
 import {
   Card,
   CardContent,
@@ -53,16 +36,11 @@ import {
   CATEGORY_KEYS,
   type CurrencyCode,
   type CurrencyDefinition,
-  type CustomCurrencyRecord,
   type LoanTransaction,
   type Person,
   type TransactionDirection,
 } from '../types/ledger';
-import type { SaveCustomCurrencyInput } from '../services/ledgerService';
 import {
-  buildJsonBackupPayload,
-  downloadCsvExport,
-  downloadJsonBackup,
   formatAmount,
   formatDateOnly,
   formatDateTime,
@@ -71,53 +49,34 @@ import {
   getCurrencyLabel,
   getPaymentMethodLabel,
   isDateOverdue,
-  parseJsonBackup,
   toCents,
-  type LedgerBackupPayload,
 } from '../utils/formatters';
-import { CurrencyCombobox } from './CurrencyCombobox';
 import { OverviewSummary, type OverviewStats } from './OverviewSummary';
-import { PWAInstallButton } from './PWAInstallButton';
 
 interface ReportsViewProps {
-  userEmail: string;
-  isLocalMode: boolean;
   defaultCurrency: CurrencyCode;
   catalog: CurrencyDefinition[];
-  customCurrencies: CustomCurrencyRecord[];
   hideAmounts: boolean;
   overviewStats: OverviewStats;
   people: Person[];
   transactions: LoanTransaction[];
-  onChangeDefaultCurrency: (currency: CurrencyCode) => Promise<void>;
-  onCreateCustomCurrency: (input: SaveCustomCurrencyInput) => Promise<CurrencyCode>;
-  onImportJsonBackup: (payload: LedgerBackupPayload) => Promise<{ peopleCount: number; txCount: number }>;
   onSelectPerson: (personId: string) => void;
 }
 
 export function ReportsView({
-  userEmail,
-  isLocalMode,
   defaultCurrency,
   catalog,
-  customCurrencies,
   hideAmounts,
   overviewStats,
   people,
   transactions,
-  onChangeDefaultCurrency,
-  onCreateCustomCurrency,
-  onImportJsonBackup,
   onSelectPerson,
 }: ReportsViewProps) {
-  const { t, lang, dir } = useI18n();
+  const { t, lang } = useI18n();
   const [activitySearch, setActivitySearch] = useState('');
   const [selectedReportCurrency, setSelectedReportCurrency] = useState<CurrencyCode | null>(null);
   const [feedCurrency, setFeedCurrency] = useState<'all' | CurrencyCode>('all');
   const [feedDirection, setFeedDirection] = useState<'all' | TransactionDirection>('all');
-  const [pendingBackup, setPendingBackup] = useState<LedgerBackupPayload | null>(null);
-  const [importingBackup, setImportingBackup] = useState(false);
-  const fileInputRef = useRef<HTMLInputElement | null>(null);
 
   const personMap = useMemo(() => {
     const map = new Map<string, Person>();
@@ -317,33 +276,6 @@ export function ReportsView({
     catalog,
   ]);
 
-  const handleBackupFileSelected = async (e: ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    e.target.value = '';
-    if (!file) return;
-    try {
-      const text = await file.text();
-      const parsed = parseJsonBackup(text);
-      setPendingBackup(parsed);
-    } catch {
-      toast.error(t.reports.importJsonError);
-    }
-  };
-
-  const handleConfirmImportBackup = async () => {
-    if (!pendingBackup) return;
-    setImportingBackup(true);
-    try {
-      const res = await onImportJsonBackup(pendingBackup);
-      setPendingBackup(null);
-      toast.success(t.reports.importJsonSuccess(res.peopleCount, res.txCount));
-    } catch {
-      toast.error(t.reports.importJsonError);
-    } finally {
-      setImportingBackup(false);
-    }
-  };
-
   return (
     <div className="space-y-4 sm:space-y-6 min-w-0">
       {/* Full Financial Overview (Net Balance, Cashflow & Multi-Currency Breakdown) */}
@@ -361,113 +293,6 @@ export function ReportsView({
         }
         onClearCurrencyFilter={() => setSelectedReportCurrency(null)}
       />
-
-      {/* Sync & Currency Row */}
-      <section className="grid grid-cols-1 lg:grid-cols-12 gap-4">
-        <Card className="lg:col-span-7 min-w-0">
-          <CardHeader>
-            <div className="flex items-center gap-2">
-              {isLocalMode ? (
-                <HardDrive className="size-4 text-muted-foreground shrink-0" />
-              ) : (
-                <Globe className="size-4 text-muted-foreground shrink-0" />
-              )}
-              <CardTitle>
-                {isLocalMode ? t.reports.localSyncTitle : t.reports.syncTitle}
-              </CardTitle>
-            </div>
-            <CardDescription className="leading-relaxed break-words">
-              {isLocalMode ? (
-                t.reports.localSyncDesc
-              ) : (
-                <>
-                  {t.reports.syncDescPrefix}{' '}
-                  <span dir="ltr" className="font-mono-num font-semibold text-foreground break-all">
-                    {userEmail}
-                  </span>
-                  . {t.reports.syncDescSuffix}
-                </>
-              )}
-            </CardDescription>
-          </CardHeader>
-          <CardContent className="flex flex-col sm:flex-row flex-wrap items-stretch sm:items-center gap-2.5">
-            <Button
-              type="button"
-              variant={isLocalMode ? 'default' : 'outline'}
-              size="sm"
-              className="h-10 sm:h-9"
-              onClick={() => {
-                downloadCsvExport(people, transactions, 'all-loans-backup', lang);
-                toast.success(t.reports.exportAllCsvSuccess);
-              }}
-            >
-              <Download className="size-3.5" />
-              <span>{t.reports.exportAllCsv}</span>
-            </Button>
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              className="h-10 sm:h-9"
-              onClick={() => {
-                const payload = buildJsonBackupPayload(
-                  defaultCurrency,
-                  customCurrencies,
-                  people,
-                  transactions,
-                );
-                downloadJsonBackup(payload, 'loan-ledger-backup');
-                toast.success(t.reports.exportJsonSuccess);
-              }}
-            >
-              <FileJson className="size-3.5" />
-              <span>{t.reports.exportJsonBtn}</span>
-            </Button>
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              className="h-10 sm:h-9"
-              onClick={() => fileInputRef.current?.click()}
-            >
-              <Upload className="size-3.5" />
-              <span>{t.reports.importJsonBtn}</span>
-            </Button>
-            <input
-              ref={fileInputRef}
-              type="file"
-              accept=".json,application/json"
-              onChange={(e) => void handleBackupFileSelected(e)}
-              className="hidden"
-            />
-            <PWAInstallButton />
-          </CardContent>
-        </Card>
-
-        <Card className="lg:col-span-5 min-w-0">
-          <CardHeader>
-            <CardTitle>{t.reports.defaultCurrencyTitle}</CardTitle>
-            <CardDescription>{t.reports.defaultCurrencyDesc}</CardDescription>
-          </CardHeader>
-          <CardContent>
-            <CurrencyCombobox
-              value={defaultCurrency}
-              onChange={async (val) => {
-                try {
-                  await onChangeDefaultCurrency(val);
-                  toast.success(t.reports.defaultCurrencyUpdated);
-                } catch {
-                  toast.error(t.reports.defaultCurrencyError);
-                }
-              }}
-              catalog={catalog}
-              defaultCurrency={defaultCurrency}
-              onCreateCustomCurrency={onCreateCustomCurrency}
-              ariaLabel={t.reports.defaultCurrencyTitle}
-            />
-          </CardContent>
-        </Card>
-      </section>
 
       {/* Cashflow Chart + Due Dates */}
       <section className="grid grid-cols-1 lg:grid-cols-12 gap-4">
@@ -677,14 +502,14 @@ export function ReportsView({
 
       {/* Global Banking Activity Feed */}
       <Card>
-        <CardHeader className="border-b pb-4">
+        <CardHeader className="block border-b pb-4">
           <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
-            <div className="min-w-0">
+            <div className="min-w-0 space-y-1">
               <CardTitle>{t.reports.globalFeedTitle}</CardTitle>
               <CardDescription>{t.reports.globalFeedDesc}</CardDescription>
             </div>
             <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
-              <div className="inline-flex items-center rounded-lg bg-muted/60 p-1 border shrink-0">
+              <div className="grid grid-cols-3 sm:inline-flex items-center rounded-lg bg-muted/60 p-1 border shrink-0">
                 {(
                   [
                     { id: 'all', label: t.reports.allDirectionsFilter },
@@ -696,7 +521,7 @@ export function ReportsView({
                     key={opt.id}
                     type="button"
                     onClick={() => setFeedDirection(opt.id)}
-                    className={`h-7 px-2.5 rounded-md text-xs font-medium transition-colors whitespace-nowrap cursor-pointer ${
+                    className={`h-8 sm:h-7 px-2.5 rounded-md text-xs font-medium transition-colors whitespace-nowrap cursor-pointer flex items-center justify-center ${
                       feedDirection === opt.id
                         ? 'bg-background text-foreground shadow-xs font-semibold'
                         : 'text-muted-foreground hover:text-foreground'
@@ -899,31 +724,6 @@ export function ReportsView({
           )}
         </CardContent>
       </Card>
-
-      <AlertDialog
-        open={Boolean(pendingBackup)}
-        onOpenChange={(open) => !open && !importingBackup && setPendingBackup(null)}
-      >
-        <AlertDialogContent dir={dir} className="w-[calc(100%-2rem)] sm:max-w-sm">
-          <AlertDialogHeader>
-            <AlertDialogTitle>{t.reports.importJsonConfirmTitle}</AlertDialogTitle>
-            <AlertDialogDescription>
-              {pendingBackup
-                ? t.reports.importJsonConfirmDesc(
-                    pendingBackup.people.length,
-                    pendingBackup.transactions.length,
-                  )
-                : ''}
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel disabled={importingBackup}>{t.detail.cancel}</AlertDialogCancel>
-            <AlertDialogAction disabled={importingBackup} onClick={() => void handleConfirmImportBackup()}>
-              {importingBackup ? t.reports.importingJsonBtn : t.reports.importJsonConfirmBtn}
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
     </div>
   );
 }

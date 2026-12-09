@@ -75,6 +75,7 @@ import {
   formatMaskedPercent,
   getCategoryLabel,
   getCurrencyLabel,
+  getNameInitials,
   getPaymentMethodLabel,
   getRelationLabel,
   isDateDueSoon,
@@ -125,10 +126,28 @@ export function PersonDetailView({
 
   const runningLedger = useMemo(() => buildRunningLedger(transactions), [transactions]);
 
+  const { outCount, inCount } = useMemo(() => {
+    let given = 0;
+    let received = 0;
+    for (const tx of runningLedger) {
+      if (tx.direction === 'given') given += 1;
+      else received += 1;
+    }
+    return { outCount: given, inCount: received };
+  }, [runningLedger]);
+
+  const hasBothDirections = outCount > 0 && inCount > 0;
+  const activeDirectionFilter: 'all' | TransactionDirection =
+    directionFilter === 'given' && outCount === 0
+      ? 'all'
+      : directionFilter === 'received' && inCount === 0
+        ? 'all'
+        : directionFilter;
+
   const filteredLedger = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
     return runningLedger.filter((tx) => {
-      if (directionFilter !== 'all' && tx.direction !== directionFilter) {
+      if (activeDirectionFilter !== 'all' && tx.direction !== activeDirectionFilter) {
         return false;
       }
       if (!q) return true;
@@ -140,7 +159,7 @@ export function PersonDetailView({
         formatAmount(tx.amount, person.currency, lang, false, catalog).toLowerCase().includes(q)
       );
     });
-  }, [runningLedger, directionFilter, searchQuery, lang, person.currency, catalog]);
+  }, [runningLedger, activeDirectionFilter, searchQuery, lang, person.currency, catalog]);
 
   const repaymentMeta = useMemo(() => {
     if (person.netBalance > 0 && person.totalGiven > 0) {
@@ -252,7 +271,7 @@ export function PersonDetailView({
         ? t.detail.statusIOwe
         : t.detail.statusSettled;
 
-  const initials = person.name.trim().slice(0, 2);
+  const initials = getNameInitials(person.name);
   const telHref = person.phone ? `tel:${person.phone.replace(/[^\d+]/g, '')}` : '';
 
   return (
@@ -385,7 +404,9 @@ export function PersonDetailView({
           <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4">
             <div className="flex items-start gap-3 min-w-0">
               <Avatar size="lg" className="mt-0.5 shrink-0">
-                <AvatarFallback className="font-semibold">{initials}</AvatarFallback>
+                <AvatarFallback className="text-xs sm:text-sm font-semibold whitespace-nowrap">
+                  {initials}
+                </AvatarFallback>
               </Avatar>
               <div className="space-y-1 min-w-0">
                 <div className="flex flex-wrap items-center gap-2 min-w-0">
@@ -526,7 +547,7 @@ export function PersonDetailView({
           {person.netBalance !== 0 && (
             <>
               <Separator className="no-print" />
-              <div className="no-print flex flex-wrap items-center justify-between gap-2 text-xs">
+              <div className="no-print flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs">
                 <span className="text-muted-foreground">{t.detail.settlePrompt}</span>
                 <div className="flex flex-wrap items-center gap-3 shrink-0">
                   {canOffsetWithOthers && (
@@ -560,58 +581,62 @@ export function PersonDetailView({
 
       {/* Isolated Person Statement (Mobile Feed + Desktop Table) */}
       <Card>
-        <CardHeader className="border-b pb-4">
+        <CardHeader className="block border-b pb-4">
           <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
-            <div className="min-w-0">
+            <div className="min-w-0 space-y-1">
               <CardTitle>{t.detail.ledgerTitle(person.name)}</CardTitle>
               <CardDescription>{t.detail.ledgerDesc}</CardDescription>
             </div>
 
-            {runningLedger.length > 0 && (
+            {(hasBothDirections || runningLedger.length > 1) && (
               <div className="no-print flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
-                <div className="inline-flex items-center rounded-lg bg-muted/60 p-1 border shrink-0">
-                  {(
-                    [
-                      { id: 'all', label: t.detail.filterAll },
-                      { id: 'given', label: t.detail.filterOut },
-                      { id: 'received', label: t.detail.filterIn },
-                    ] as const
-                  ).map((opt) => (
-                    <button
-                      key={opt.id}
-                      type="button"
-                      onClick={() => setDirectionFilter(opt.id)}
-                      className={`h-7 px-2.5 rounded-md text-xs font-medium transition-colors whitespace-nowrap cursor-pointer ${
-                        directionFilter === opt.id
-                          ? 'bg-background text-foreground shadow-xs font-semibold'
-                          : 'text-muted-foreground hover:text-foreground'
-                      }`}
-                    >
-                      {opt.label}
-                    </button>
-                  ))}
-                </div>
+                {hasBothDirections && (
+                  <div className="grid grid-cols-3 sm:inline-flex items-center rounded-lg bg-muted/60 p-1 border shrink-0">
+                    {(
+                      [
+                        { id: 'all', label: `${t.detail.filterAll} (${runningLedger.length})` },
+                        { id: 'given', label: `${t.detail.shortFilterOut} (${outCount})` },
+                        { id: 'received', label: `${t.detail.shortFilterIn} (${inCount})` },
+                      ] as const
+                    ).map((opt) => (
+                      <button
+                        key={opt.id}
+                        type="button"
+                        onClick={() => setDirectionFilter(opt.id)}
+                        className={`h-8 sm:h-7 px-2.5 rounded-md text-xs font-medium transition-colors whitespace-nowrap cursor-pointer flex items-center justify-center tabular-nums ${
+                          activeDirectionFilter === opt.id
+                            ? 'bg-background text-foreground shadow-xs font-semibold'
+                            : 'text-muted-foreground hover:text-foreground'
+                        }`}
+                      >
+                        {opt.label}
+                      </button>
+                    ))}
+                  </div>
+                )}
 
-                <div className="relative w-full sm:w-56">
-                  <Search className="size-4 text-muted-foreground absolute start-3 top-1/2 -translate-y-1/2 pointer-events-none" />
-                  <Input
-                    type="text"
-                    value={searchQuery}
-                    onChange={(e) => setSearchQuery(e.target.value)}
-                    placeholder={t.detail.searchPlaceholder}
-                    className="ps-9 pe-8 h-9 text-xs"
-                  />
-                  {searchQuery && (
-                    <button
-                      type="button"
-                      aria-label={t.directory.clearSearchAria}
-                      onClick={() => setSearchQuery('')}
-                      className="absolute end-2.5 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground cursor-pointer"
-                    >
-                      <X className="size-3.5" />
-                    </button>
-                  )}
-                </div>
+                {runningLedger.length > 1 && (
+                  <div className="relative w-full sm:w-56">
+                    <Search className="size-4 text-muted-foreground absolute start-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                    <Input
+                      type="text"
+                      value={searchQuery}
+                      onChange={(e) => setSearchQuery(e.target.value)}
+                      placeholder={t.detail.searchPlaceholder}
+                      className="ps-9 pe-8 h-9 text-xs"
+                    />
+                    {searchQuery && (
+                      <button
+                        type="button"
+                        aria-label={t.directory.clearSearchAria}
+                        onClick={() => setSearchQuery('')}
+                        className="absolute end-2.5 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground cursor-pointer"
+                      >
+                        <X className="size-3.5" />
+                      </button>
+                    )}
+                  </div>
+                )}
               </div>
             )}
           </div>
@@ -651,47 +676,62 @@ export function PersonDetailView({
           ) : (
             <>
               {/* Mobile Banking Statement List */}
-              <div className="md:hidden divide-y">
+              <div className="md:hidden divide-y divide-border/70">
                 {filteredLedger.map((tx) => {
                   const dt = tx.occurredAt?.toDate
                     ? formatDateTime(tx.occurredAt.toDate(), lang)
                     : '';
                   const isGiven = tx.direction === 'given';
+                  const hasNote = Boolean(tx.note.trim());
+                  const primaryTitle = hasNote
+                    ? tx.note.trim()
+                    : isGiven
+                      ? t.detail.btnGive
+                      : t.detail.btnReceive;
+
                   return (
-                    <div key={tx.id} className="p-4 space-y-2.5">
+                    <div key={tx.id} className="px-4 py-3.5">
                       <div className="flex items-start justify-between gap-3">
-                        <div className="flex items-start gap-3 min-w-0">
+                        <div className="flex items-start gap-3 min-w-0 flex-1">
                           <div
-                            className={`size-9 rounded-full flex items-center justify-center shrink-0 mt-0.5 ${
+                            className={`size-9 rounded-xl flex items-center justify-center shrink-0 mt-0.5 ${
                               isGiven
                                 ? 'bg-red-500/10 text-red-600 dark:text-red-400'
                                 : 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400'
                             }`}
                           >
                             {isGiven ? (
-                              <ArrowUpRight className="size-4" />
+                              <ArrowUpRight className="size-4.5" />
                             ) : (
-                              <ArrowDownLeft className="size-4" />
+                              <ArrowDownLeft className="size-4.5" />
                             )}
                           </div>
-                          <div className="min-w-0 space-y-0.5">
-                            <p className="text-sm font-semibold">
-                              {isGiven ? t.detail.btnGive : t.detail.btnReceive}
+
+                          <div className="min-w-0 space-y-1">
+                            <p className="text-sm font-semibold text-foreground leading-snug break-words">
+                              {primaryTitle}
                             </p>
-                            {tx.note && (
-                              <p className="text-xs text-foreground leading-relaxed">{tx.note}</p>
-                            )}
-                            <p className="text-[11px] text-muted-foreground">
-                              {getCategoryLabel(tx.category, lang)} ·{' '}
-                              {getPaymentMethodLabel(tx.paymentMethod, lang)}
+                            <p className="text-xs text-muted-foreground leading-snug flex flex-wrap items-center gap-x-1.5">
+                              {hasNote && (
+                                <>
+                                  <span
+                                    className={`font-medium ${
+                                      isGiven
+                                        ? 'text-red-600 dark:text-red-400'
+                                        : 'text-emerald-600 dark:text-emerald-400'
+                                    }`}
+                                  >
+                                    {isGiven ? t.detail.shortOut : t.detail.shortIn}
+                                  </span>
+                                  <span aria-hidden="true">·</span>
+                                </>
+                              )}
+                              <span>{getCategoryLabel(tx.category, lang)}</span>
+                              <span aria-hidden="true">·</span>
+                              <span>{getPaymentMethodLabel(tx.paymentMethod, lang)}</span>
                             </p>
-                            {dt && (
-                              <p className="text-[11px] text-muted-foreground tabular-nums">
-                                {dt}
-                              </p>
-                            )}
                             {tx.dueDate && (
-                              <p className="text-[11px] text-muted-foreground tabular-nums">
+                              <p className="text-[11px] font-medium text-amber-700 dark:text-amber-400 leading-snug tabular-nums">
                                 {t.directory.duePrefix}
                                 {formatDateOnly(tx.dueDate, lang)}
                               </p>
@@ -699,9 +739,9 @@ export function PersonDetailView({
                           </div>
                         </div>
 
-                        <div className="text-end shrink-0 space-y-0.5">
+                        <div className="text-end shrink-0 space-y-1">
                           <p
-                            className={`text-sm font-bold font-mono-num ${
+                            className={`text-[15px] font-bold font-mono-num leading-snug tracking-tight ${
                               isGiven
                                 ? 'text-red-600 dark:text-red-400'
                                 : 'text-emerald-600 dark:text-emerald-400'
@@ -710,7 +750,7 @@ export function PersonDetailView({
                             {formatAmount(tx.amount, person.currency, lang, hideAmounts, catalog)}
                           </p>
                           <p
-                            className={`text-[11px] font-semibold font-mono-num ${
+                            className={`text-[11px] font-medium font-mono-num leading-snug ${
                               tx.runningBalance > 0
                                 ? 'text-emerald-600 dark:text-emerald-400'
                                 : tx.runningBalance < 0
@@ -727,26 +767,32 @@ export function PersonDetailView({
                         </div>
                       </div>
 
-                      <div className="no-print flex items-center justify-end gap-1 pt-1">
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          size="xs"
-                          onClick={() => onEditTransaction(tx)}
-                        >
-                          <Edit3 className="size-3.5" />
-                          <span>{t.detail.editBtn}</span>
-                        </Button>
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          size="xs"
-                          className="text-destructive hover:text-destructive"
-                          onClick={() => setTxToDelete(tx)}
-                        >
-                          <Trash2 className="size-3.5" />
-                          <span>{t.detail.deleteBtn}</span>
-                        </Button>
+                      <div className="mt-2.5 ps-12 flex items-center justify-between gap-2">
+                        <span className="text-[11px] text-muted-foreground tabular-nums truncate">
+                          {dt}
+                        </span>
+                        <div className="no-print flex items-center gap-1 shrink-0">
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="xs"
+                            className="h-7 px-2 text-xs text-muted-foreground hover:text-foreground"
+                            onClick={() => onEditTransaction(tx)}
+                          >
+                            <Edit3 className="size-3.5" />
+                            <span>{t.detail.editBtn}</span>
+                          </Button>
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="xs"
+                            className="h-7 px-2 text-xs text-destructive/85 hover:text-destructive"
+                            onClick={() => setTxToDelete(tx)}
+                          >
+                            <Trash2 className="size-3.5" />
+                            <span>{t.detail.deleteBtn}</span>
+                          </Button>
+                        </div>
                       </div>
                     </div>
                   );

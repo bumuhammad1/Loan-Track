@@ -49,6 +49,10 @@ export interface LocaleMessages {
     switchToGoogle: string;
     leaveLocalMode: string;
     aboutApp: string;
+    accountAndBackups: string;
+    accountModalTitle: string;
+    accountModalDesc: string;
+    backupSectionTitle: string;
     reportsAndSettings: string;
     offsetAccounts: string;
     signOut: string;
@@ -140,6 +144,13 @@ export interface LocaleMessages {
     cardOwedToMe: string;
     cardIOwe: string;
     cardSettled: string;
+    archiveSettledBtn: (n: number) => string;
+    archiveSettledDialogTitle: (n: number) => string;
+    archiveSettledDialogDesc: string;
+    archiveSettledConfirmBtn: string;
+    archivingSettledBtn: string;
+    archiveSettledSuccess: (n: number) => string;
+    archiveSettledError: string;
     overduePrefix: string;
     duePrefix: string;
     personFallback: string;
@@ -192,6 +203,11 @@ export interface LocaleMessages {
     errSaveFailed: string;
     toastCreated: string;
     toastUpdated: string;
+    duplicateTitle: string;
+    duplicateHint: string;
+    duplicateArchivedTag: string;
+    useExistingBtn: string;
+    unarchiveAndOpenBtn: string;
   };
 
   txModal: {
@@ -236,6 +252,12 @@ export interface LocaleMessages {
     quickNotesGiven: string[];
     quickNotesReceived: string[];
     switchToOffset: string;
+    moreDetailsShow: string;
+    moreDetailsHide: string;
+    duplicateTitle: string;
+    duplicateHint: string;
+    useExistingQuickBtn: string;
+    unarchiveAndSelectBtn: string;
   };
 
   offsetModal: {
@@ -300,6 +322,8 @@ export interface LocaleMessages {
     repaymentProgress: (pctLabel: string, paid: string, total: string) => string;
     btnGive: string;
     btnReceive: string;
+    shortOut: string;
+    shortIn: string;
     settlePrompt: string;
     settleLink: string;
     ledgerTitle: (name: string) => string;
@@ -307,6 +331,8 @@ export interface LocaleMessages {
     filterAll: string;
     filterOut: string;
     filterIn: string;
+    shortFilterOut: string;
+    shortFilterIn: string;
     searchPlaceholder: string;
     emptyTitle: (name: string) => string;
     emptyDesc: string;
@@ -503,7 +529,7 @@ export const arMessages: LocaleMessages = {
     navHome: 'الرئيسية',
     navActivity: 'الأنشطة والمحذوفات',
     navActivityShort: 'الأنشطة',
-    navReports: 'التقارير والمزامنة',
+    navReports: 'التقارير',
     newOperation: 'عملية جديدة',
     shortOperation: 'عملية',
     toggleDark: 'تفعيل الوضع الداكن',
@@ -518,7 +544,11 @@ export const arMessages: LocaleMessages = {
     switchToGoogle: 'ربط الحساب بسحابة Google',
     leaveLocalMode: 'العودة إلى شاشة الدخول',
     aboutApp: 'النبذة التعريفية',
-    reportsAndSettings: 'التقارير والإعدادات',
+    accountAndBackups: 'الحساب والنسخ الاحتياطي',
+    accountModalTitle: 'إعدادات الحساب والنسخ الاحتياطي',
+    accountModalDesc: 'إدارة العملة الافتراضية، وحفظ واستعادة النسخ الاحتياطية لسجلاتك.',
+    backupSectionTitle: 'النسخ الاحتياطي والتصدير',
+    reportsAndSettings: 'التقارير والإحصائيات',
     offsetAccounts: 'مقاصة بين طرفين',
     signOut: 'تسجيل الخروج',
     offlineTitle: 'لا يوجد اتصال بالشبكة',
@@ -622,6 +652,16 @@ export const arMessages: LocaleMessages = {
     cardOwedToMe: 'لي عنده',
     cardIOwe: 'له عندي',
     cardSettled: 'مصفّى',
+    archiveSettledBtn: (n) => `أرشفة المصفّاة (${n})`,
+    archiveSettledDialogTitle: (n) =>
+      `أرشفة ${formatArabicCount(n, 'حساب مصفّى واحد', 'حسابين مصفّيين', 'حسابات مصفّاة', 'حساباً مصفّى')}؟`,
+    archiveSettledDialogDesc:
+      'سيتم نقل جميع الأشخاص الذين رصيدهم 0 إلى «المؤرشفة» لتبقى الرئيسية مركّزة على الحسابات النشطة فقط، ويمكنك استعادتهم في أي وقت.',
+    archiveSettledConfirmBtn: 'أرشفة الكل',
+    archivingSettledBtn: 'جارٍ الأرشفة...',
+    archiveSettledSuccess: (n) =>
+      `تمت أرشفة ${formatArabicCount(n, 'حساب واحد', 'حسابين', 'حسابات', 'حساباً')} بنجاح`,
+    archiveSettledError: 'تعذّر أرشفة الحسابات المصفّاة. يُرجى المحاولة مجدداً.',
     overduePrefix: 'متأخر: ',
     duePrefix: 'السداد: ',
     personFallback: 'جهة اتصال',
@@ -674,6 +714,11 @@ export const arMessages: LocaleMessages = {
     errSaveFailed: 'تعذّر حفظ بيانات الشخص. يُرجى المحاولة مجدداً.',
     toastCreated: 'تم إنشاء بطاقة الشخص بنجاح',
     toastUpdated: 'تم تحديث بيانات الشخص',
+    duplicateTitle: 'يوجد شخص مسجّل بهذا الاسم',
+    duplicateHint: 'يمكنك فتح البطاقة الحالية أو إكمال الإنشاء كبطاقة مستقلة.',
+    duplicateArchivedTag: 'مؤرشف',
+    useExistingBtn: 'فتح البطاقة',
+    unarchiveAndOpenBtn: 'استعادة وفتح',
   },
 
   txModal: {
@@ -718,6 +763,12 @@ export const arMessages: LocaleMessages = {
     quickNotesGiven: ['قرض شخصي', 'سلفة طارئة', 'سداد فاتورة / طلب', 'تصفية رصيد'],
     quickNotesReceived: ['دفعة مستردة', 'سداد جزئي', 'تصفية الحساب بالكامل', 'سلفة مستلمة'],
     switchToOffset: 'أو إجراء مقاصة بين شخصين',
+    moreDetailsShow: 'تفاصيل إضافية',
+    moreDetailsHide: 'إخفاء التفاصيل الإضافية',
+    duplicateTitle: 'هذا الاسم مسجّل مسبقاً',
+    duplicateHint: 'اختر البطاقة الحالية لتسجيل العملية عليها دون تكرار.',
+    useExistingQuickBtn: 'استخدام هذه البطاقة',
+    unarchiveAndSelectBtn: 'استعادة واستخدام',
   },
 
   offsetModal: {
@@ -782,6 +833,8 @@ export const arMessages: LocaleMessages = {
     repaymentProgress: (pctLabel, paid, total) => `نسبة السداد ${pctLabel} (${paid} من ${total})`,
     btnGive: 'صادر · أعطيته',
     btnReceive: 'وارد · أعطاني',
+    shortOut: 'أعطيته',
+    shortIn: 'أعطاني',
     settlePrompt: 'هل سُدِّد المبلغ المتبقي بالكامل؟',
     settleLink: 'تصفية الحساب',
     ledgerTitle: (name) => `كشف حساب ${name}`,
@@ -789,6 +842,8 @@ export const arMessages: LocaleMessages = {
     filterAll: 'الكل',
     filterOut: 'صادر فقط',
     filterIn: 'وارد فقط',
+    shortFilterOut: 'صادر',
+    shortFilterIn: 'وارد',
     searchPlaceholder: 'ابحث في الملاحظات أو المبلغ...',
     emptyTitle: (name) => `لا توجد عمليات مسجلة مع ${name} حتى الآن`,
     emptyDesc: 'سجّل أول مبلغ منحته أو استلمته مع بيان السبب.',
