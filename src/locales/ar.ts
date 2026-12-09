@@ -50,6 +50,7 @@ export interface LocaleMessages {
     leaveLocalMode: string;
     aboutApp: string;
     reportsAndSettings: string;
+    offsetAccounts: string;
     signOut: string;
     offlineTitle: string;
     offlineDesc: string;
@@ -231,6 +232,38 @@ export interface LocaleMessages {
     quickHalfBalance: (amt: string) => string;
     quickNotesGiven: string[];
     quickNotesReceived: string[];
+    switchToOffset: string;
+  };
+
+  offsetModal: {
+    title: string;
+    desc: string;
+    noEligibleTitle: string;
+    noEligibleDesc: string;
+    fromPersonLabel: string;
+    fromPersonHint: string;
+    toPersonLabel: string;
+    toPersonHint: string;
+    swapBtn: string;
+    amountLabel: string;
+    quickIdealChip: (amt: string) => string;
+    quickFromChip: (name: string, amt: string) => string;
+    quickToChip: (name: string, amt: string) => string;
+    previewTitle: string;
+    beforeLabel: string;
+    afterLabel: string;
+    noteLabel: string;
+    notePlaceholder: string;
+    occurredAtLabel: string;
+    cancel: string;
+    confirmBtn: string;
+    saving: string;
+    errSamePerson: string;
+    errCurrencyMismatch: string;
+    errInvalidAmount: string;
+    errMaxAmount: string;
+    errSaveFailed: string;
+    toastSuccess: (fromName: string, toName: string) => string;
   };
 
   detail: {
@@ -254,6 +287,7 @@ export interface LocaleMessages {
     printStatementHeader: string;
     printDateLabel: string;
     settleAccount: string;
+    offsetWithAnother: string;
     deletePerson: string;
     statusOwedToMe: string;
     statusIOwe: string;
@@ -482,6 +516,7 @@ export const arMessages: LocaleMessages = {
     leaveLocalMode: 'العودة إلى شاشة الدخول',
     aboutApp: 'النبذة التعريفية',
     reportsAndSettings: 'التقارير والإعدادات',
+    offsetAccounts: 'مقاصة بين طرفين',
     signOut: 'تسجيل الخروج',
     offlineTitle: 'لا يوجد اتصال بالشبكة',
     offlineDesc:
@@ -676,6 +711,38 @@ export const arMessages: LocaleMessages = {
     quickHalfBalance: (amt) => `نصف المبلغ (${amt})`,
     quickNotesGiven: ['قرض شخصي', 'سلفة طارئة', 'سداد فاتورة / طلب', 'تصفية رصيد'],
     quickNotesReceived: ['دفعة مستردة', 'سداد جزئي', 'تصفية الحساب بالكامل', 'سلفة مستلمة'],
+    switchToOffset: 'أو إجراء مقاصة بين شخصين',
+  },
+
+  offsetModal: {
+    title: 'مقاصة وتصفية بين طرفين',
+    desc: 'حوِّل رصيداً بين شخصين بنفس العملة (مثلاً يدفع أحدهما للآخر مباشرة) ليُخصم من حساب الأول ويُسجَّل للثاني تلقائياً.',
+    noEligibleTitle: 'لا تتوفر أطراف كافية للمقاصة',
+    noEligibleDesc: 'تحتاج إلى شخصين نشطين على الأقل بنفس العملة لإجراء مقاصة بينهما.',
+    fromPersonLabel: 'الطرف الدافع / المحوِّل عنه',
+    fromPersonHint: 'يُسجَّل له كـ «وارد» فينقص ما لك عنده',
+    toPersonLabel: 'الطرف المستلم / المحوَّل إليه',
+    toPersonHint: 'يُسجَّل له كـ «صادر» فينقص ما له عندك',
+    swapBtn: 'تبديل الطرفين',
+    amountLabel: 'مبلغ المقاصة',
+    quickIdealChip: (amt) => `المقاصة التلقائية (${amt})`,
+    quickFromChip: (name, amt) => `رصيد ${name} (${amt})`,
+    quickToChip: (name, amt) => `رصيد ${name} (${amt})`,
+    previewTitle: 'معاينة الأرصدة قبل وبعد المقاصة',
+    beforeLabel: 'الحالي',
+    afterLabel: 'بعد المقاصة',
+    noteLabel: 'سبب المقاصة / الاتفاق (اختياري)',
+    notePlaceholder: 'مثال: تسوية متبادلة بموافقة الطرفين...',
+    occurredAtLabel: 'تاريخ المقاصة ووقتها',
+    cancel: 'إلغاء',
+    confirmBtn: 'تنفيذ المقاصة',
+    saving: 'جارٍ التنفيذ...',
+    errSamePerson: 'اختر شخصين مختلفين لإجراء المقاصة.',
+    errCurrencyMismatch: 'يجب أن يكون للشخصين نفس العملة لإجراء المقاصة.',
+    errInvalidAmount: 'أدخل مبلغ مقاصة صحيحاً أكبر من صفر.',
+    errMaxAmount: 'المبلغ يتجاوز الحد الأقصى المسموح به.',
+    errSaveFailed: 'تعذّر تنفيذ المقاصة. يُرجى المحاولة مجدداً.',
+    toastSuccess: (fromName, toName) => `تمت المقاصة بين ${fromName} و${toName} بنجاح`,
   },
 
   detail: {
@@ -699,6 +766,7 @@ export const arMessages: LocaleMessages = {
     printStatementHeader: 'كشف حساب شخصي موثّق',
     printDateLabel: 'تاريخ الطباعة',
     settleAccount: 'تصفية الحساب بالكامل',
+    offsetWithAnother: 'مقاصة مع شخص آخر',
     deletePerson: 'حذف بطاقة الشخص',
     statusOwedToMe: 'مستحق لي عنده',
     statusIOwe: 'مستحق له عندي',
@@ -802,6 +870,7 @@ export const arMessages: LocaleMessages = {
       tx_deleted: 'مسح عملية مالية',
       tx_restored: 'التراجع عن مسح عملية',
       account_settled: 'تصفية الحساب بالكامل',
+      account_offset: 'مقاصة بين طرفين',
     },
   },
 

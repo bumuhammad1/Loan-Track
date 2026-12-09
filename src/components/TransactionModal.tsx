@@ -1,5 +1,12 @@
 import { useMemo, useState, type FormEvent } from 'react';
-import { ArrowDownLeft, ArrowLeft, ArrowRight, ArrowUpRight, UserPlus } from 'lucide-react';
+import {
+  ArrowDownLeft,
+  ArrowLeft,
+  ArrowLeftRight,
+  ArrowRight,
+  ArrowUpRight,
+  UserPlus,
+} from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import {
   Dialog,
@@ -53,6 +60,7 @@ interface TransactionModalProps {
   onSave: (data: TransactionInput) => Promise<void>;
   onCreateQuickPerson: (name: string, currency: CurrencyCode) => Promise<string>;
   onCreateCustomCurrency: (input: SaveCustomCurrencyInput) => Promise<CurrencyCode>;
+  onOpenOffset?: () => void;
 }
 
 function toLocalDateTimeInput(date: Date): string {
@@ -73,6 +81,7 @@ export function TransactionModal({
   onSave,
   onCreateQuickPerson,
   onCreateCustomCurrency,
+  onOpenOffset,
 }: TransactionModalProps) {
   const { t, lang, dir } = useI18n();
   const [personId, setPersonId] = useState(
@@ -203,6 +212,23 @@ export function TransactionModal({
             {editingTransaction ? t.txModal.editTitle : t.txModal.addTitle}
           </DialogTitle>
           <DialogDescription>{t.txModal.desc}</DialogDescription>
+          {!editingTransaction && onOpenOffset && (
+            <div className="pt-1">
+              <Button
+                type="button"
+                variant="link"
+                size="xs"
+                onClick={() => {
+                  onClose();
+                  onOpenOffset();
+                }}
+                className="h-auto p-0 text-xs font-medium text-muted-foreground hover:text-foreground gap-1.5"
+              >
+                <ArrowLeftRight className="size-3.5" />
+                <span>{t.txModal.switchToOffset}</span>
+              </Button>
+            </div>
+          )}
         </DialogHeader>
 
         <form onSubmit={handleSubmit} className="space-y-4 pt-2">

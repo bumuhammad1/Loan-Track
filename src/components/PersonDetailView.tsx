@@ -5,6 +5,7 @@ import {
   ArchiveRestore,
   ArrowDownLeft,
   ArrowLeft,
+  ArrowLeftRight,
   ArrowRight,
   ArrowUpRight,
   CheckCircle2,
@@ -86,6 +87,7 @@ interface PersonDetailViewProps {
   transactions: LoanTransaction[];
   hideAmounts: boolean;
   catalog: CurrencyDefinition[];
+  canOffsetWithOthers: boolean;
   onBack: () => void;
   onAddTransaction: (direction: TransactionDirection) => void;
   onEditTransaction: (tx: LoanTransaction) => void;
@@ -94,6 +96,7 @@ interface PersonDetailViewProps {
   onToggleArchive: () => Promise<void>;
   onDeletePerson: () => Promise<void>;
   onSettlePerson: () => Promise<void>;
+  onOffsetWithOthers: () => void;
 }
 
 export function PersonDetailView({
@@ -101,6 +104,7 @@ export function PersonDetailView({
   transactions,
   hideAmounts,
   catalog,
+  canOffsetWithOthers,
   onBack,
   onAddTransaction,
   onEditTransaction,
@@ -109,6 +113,7 @@ export function PersonDetailView({
   onToggleArchive,
   onDeletePerson,
   onSettlePerson,
+  onOffsetWithOthers,
 }: PersonDetailViewProps) {
   const { t, lang, dir } = useI18n();
   const [searchQuery, setSearchQuery] = useState('');
@@ -348,14 +353,18 @@ export function PersonDetailView({
                   {person.isArchived ? t.detail.unarchivePerson : t.detail.archivePerson}
                 </span>
               </DropdownMenuItem>
+              {(person.netBalance !== 0 || canOffsetWithOthers) && <DropdownMenuSeparator />}
+              {canOffsetWithOthers && (
+                <DropdownMenuItem onClick={onOffsetWithOthers}>
+                  <ArrowLeftRight className="size-4" />
+                  <span>{t.detail.offsetWithAnother}</span>
+                </DropdownMenuItem>
+              )}
               {person.netBalance !== 0 && (
-                <>
-                  <DropdownMenuSeparator />
-                  <DropdownMenuItem onClick={() => setSettleDialogOpen(true)}>
-                    <CheckCircle2 className="size-4" />
-                    <span>{t.detail.settleAccount}</span>
-                  </DropdownMenuItem>
-                </>
+                <DropdownMenuItem onClick={() => setSettleDialogOpen(true)}>
+                  <CheckCircle2 className="size-4" />
+                  <span>{t.detail.settleAccount}</span>
+                </DropdownMenuItem>
               )}
               <DropdownMenuSeparator />
               <DropdownMenuItem
@@ -517,18 +526,32 @@ export function PersonDetailView({
           {person.netBalance !== 0 && (
             <>
               <Separator className="no-print" />
-              <div className="no-print flex items-center justify-between gap-2 text-xs">
+              <div className="no-print flex flex-wrap items-center justify-between gap-2 text-xs">
                 <span className="text-muted-foreground">{t.detail.settlePrompt}</span>
-                <Button
-                  type="button"
-                  variant="link"
-                  size="xs"
-                  onClick={() => setSettleDialogOpen(true)}
-                  className="h-auto p-0 font-semibold shrink-0"
-                >
-                  <CheckCircle2 className="size-3.5" />
-                  <span>{t.detail.settleLink}</span>
-                </Button>
+                <div className="flex flex-wrap items-center gap-3 shrink-0">
+                  {canOffsetWithOthers && (
+                    <Button
+                      type="button"
+                      variant="link"
+                      size="xs"
+                      onClick={onOffsetWithOthers}
+                      className="h-auto p-0 font-semibold text-muted-foreground hover:text-foreground shrink-0"
+                    >
+                      <ArrowLeftRight className="size-3.5" />
+                      <span>{t.detail.offsetWithAnother}</span>
+                    </Button>
+                  )}
+                  <Button
+                    type="button"
+                    variant="link"
+                    size="xs"
+                    onClick={() => setSettleDialogOpen(true)}
+                    className="h-auto p-0 font-semibold shrink-0"
+                  >
+                    <CheckCircle2 className="size-3.5" />
+                    <span>{t.detail.settleLink}</span>
+                  </Button>
+                </div>
               </div>
             </>
           )}

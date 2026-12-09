@@ -45,7 +45,7 @@ service cloud.firestore {
       return action in [
         'person_created', 'person_updated', 'person_archived', 'person_unarchived',
         'person_deleted', 'person_restored', 'tx_created', 'tx_updated',
-        'tx_deleted', 'tx_restored', 'account_settled'
+        'tx_deleted', 'tx_restored', 'account_settled', 'account_offset'
       ];
     }
 

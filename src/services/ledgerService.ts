@@ -1128,6 +1128,179 @@ export async function settlePersonAccount(
   }
 }
 
+export interface OffsetAccountsInput {
+  fromPersonId: string;
+  toPersonId: string;
+  amount: number;
+  note: string;
+  occurredAt: Date;
+}
+
+export async function offsetTwoAccounts(
+  uid: string,
+  input: OffsetAccountsInput,
+  fromPerson: Person,
+  fromExistingTransactions: LoanTransaction[],
+  toPerson: Person,
+  toExistingTransactions: LoanTransaction[],
+  lang: 'ar' | 'en' = 'ar',
+): Promise<void> {
+  if (fromPerson.id === toPerson.id) {
+    throw new Error('Cannot offset a person with themselves');
+  }
+  if (normalizeCurrencyCode(fromPerson.currency) !== normalizeCurrencyCode(toPerson.currency)) {
+    throw new Error('Offset parties must share the same currency');
+  }
+
+  const cleanAmount = roundMoney(Math.min(Math.max(input.amount, 0.01), BLUEPRINT_LIMITS.MAX_AMOUNT));
+  const cleanUserNote = clampString(input.note, 250);
+  const occurredTimestamp = Timestamp.fromDate(input.occurredAt);
+
+  const fromNote = clampString(
+    lang === 'en'
+      ? cleanUserNote
+        ? `Offset with ${toPerson.name} — ${cleanUserNote}`
+        : `Offset with ${toPerson.name} (paid on your behalf)`
+      : cleanUserNote
+        ? `مقاصة مع ${toPerson.name} — ${cleanUserNote}`
+        : `مقاصة مع ${toPerson.name} (سدّد نيابةً عنك)`,
+    BLUEPRINT_LIMITS.NOTES_MAX,
+  );
+
+  const toNote = clampString(
+    lang === 'en'
+      ? cleanUserNote
+        ? `Offset from ${fromPerson.name} — ${cleanUserNote}`
+        : `Offset from ${fromPerson.name} (received amount)`
+      : cleanUserNote
+        ? `مقاصة من ${fromPerson.name} — ${cleanUserNote}`
+        : `مقاصة من ${fromPerson.name} (استلم المبلغ)`,
+    BLUEPRINT_LIMITS.NOTES_MAX,
+  );
+
+  try {
+    const [freshFromTxs, freshToTxs] = await Promise.all([
+      fetchFreshPersonTransactions(uid, fromPerson.id, fromExistingTransactions),
+      fetchFreshPersonTransactions(uid, toPerson.id, toExistingTransactions),
+    ]);
+
+    const txFromRef = doc(collection(db, 'users', uid, 'transactions'));
+    const txToRef = doc(collection(db, 'users', uid, 'transactions'));
+    const now = serverTimestamp();
+
+    const syntheticFromTx: LoanTransaction = {
+      id: txFromRef.id,
+      ownerId: uid,
+      personId: fromPerson.id,
+      direction: 'received',
+      amount: cleanAmount,
+      note: fromNote,
+      category: 'settlement',
+      paymentMethod: 'other',
+      occurredAt: occurredTimestamp,
+      dueDate: '',
+      createdAt: occurredTimestamp,
+      updatedAt: occurredTimestamp,
+    };
+
+    const syntheticToTx: LoanTransaction = {
+      id: txToRef.id,
+      ownerId: uid,
+      personId: toPerson.id,
+      direction: 'given',
+      amount: cleanAmount,
+      note: toNote,
+      category: 'settlement',
+      paymentMethod: 'other',
+      occurredAt: occurredTimestamp,
+      dueDate: '',
+      createdAt: occurredTimestamp,
+      updatedAt: occurredTimestamp,
+    };
+
+    const fromSummary = computeLedgerSummary([...freshFromTxs, syntheticFromTx]);
+    const toSummary = computeLedgerSummary([...freshToTxs, syntheticToTx]);
+
+    const fromPersonUpdate: Record<string, unknown> = {
+      netBalance: fromSummary.netBalance,
+      totalGiven: fromSummary.totalGiven,
+      totalReceived: fromSummary.totalReceived,
+      transactionCount: fromSummary.transactionCount,
+      lastActivityAt: fromSummary.lastActivityAt,
+      updatedAt: now,
+    };
+    if (fromSummary.netBalance === 0) {
+      fromPersonUpdate.dueDate = '';
+    }
+
+    const toPersonUpdate: Record<string, unknown> = {
+      netBalance: toSummary.netBalance,
+      totalGiven: toSummary.totalGiven,
+      totalReceived: toSummary.totalReceived,
+      transactionCount: toSummary.transactionCount,
+      lastActivityAt: toSummary.lastActivityAt,
+      updatedAt: now,
+    };
+    if (toSummary.netBalance === 0) {
+      toPersonUpdate.dueDate = '';
+    }
+
+    const batch = writeBatch(db);
+    batch.set(txFromRef, {
+      ownerId: uid,
+      personId: fromPerson.id,
+      direction: 'received',
+      amount: cleanAmount,
+      note: fromNote,
+      category: 'settlement',
+      paymentMethod: 'other',
+      occurredAt: occurredTimestamp,
+      dueDate: '',
+      createdAt: now,
+      updatedAt: now,
+    });
+    batch.update(doc(db, 'users', uid, 'people', fromPerson.id), fromPersonUpdate);
+
+    batch.set(txToRef, {
+      ownerId: uid,
+      personId: toPerson.id,
+      direction: 'given',
+      amount: cleanAmount,
+      note: toNote,
+      category: 'settlement',
+      paymentMethod: 'other',
+      occurredAt: occurredTimestamp,
+      dueDate: '',
+      createdAt: now,
+      updatedAt: now,
+    });
+    batch.update(doc(db, 'users', uid, 'people', toPerson.id), toPersonUpdate);
+
+    queueActivityLog(batch, uid, {
+      action: 'account_offset',
+      personId: fromPerson.id,
+      personName: fromPerson.name,
+      summary: fromNote,
+      amount: cleanAmount,
+      currency: fromPerson.currency,
+      direction: 'received',
+    });
+    queueActivityLog(batch, uid, {
+      action: 'account_offset',
+      personId: toPerson.id,
+      personName: toPerson.name,
+      summary: toNote,
+      amount: cleanAmount,
+      currency: toPerson.currency,
+      direction: 'given',
+    });
+
+    await batch.commit();
+  } catch (error) {
+    handleFirestoreError(error, OperationType.WRITE, `users/${uid}/people`);
+  }
+}
+
 export async function importBackupToCloud(
   uid: string,
   backup: LedgerBackupPayload,

@@ -12,6 +12,7 @@ import {
 } from 'firebase/firestore';
 import { toast } from 'sonner';
 import {
+  ArrowLeftRight,
   BarChart3,
   ChevronLeft,
   ChevronRight,
@@ -69,6 +70,7 @@ import {
   ensureUserProfile,
   importBackupToCloud,
   migrateLocalStoreToCloud,
+  offsetTwoAccounts,
   permanentlyDeleteTrashItem,
   restoreTrashItem,
   saveCustomCurrency,
@@ -78,6 +80,7 @@ import {
   updatePersonDetails,
   updateTransaction,
   type CreatePersonInput,
+  type OffsetAccountsInput,
   type SaveCustomCurrencyInput,
   type TransactionInput,
   type UpdatePersonInput,
@@ -92,6 +95,7 @@ import {
   localDeleteTransaction,
   localEmptyTrash,
   localImportBackup,
+  localOffsetTwoAccounts,
   localPermanentlyDeleteTrashItem,
   localRestoreTrashItem,
   localSaveCustomCurrency,
@@ -131,6 +135,7 @@ import {
 } from './components/OverviewSummary';
 import { PersonModal } from './components/PersonModal';
 import { TransactionModal } from './components/TransactionModal';
+import { OffsetModal } from './components/OffsetModal';
 import { PersonDetailView } from './components/PersonDetailView';
 import { ReportsView } from './components/ReportsView';
 import { ActivityTrashView } from './components/ActivityTrashView';
@@ -209,6 +214,8 @@ export default function App() {
   const [txModalPersonId, setTxModalPersonId] = useState<string | null>(null);
   const [txModalDirection, setTxModalDirection] = useState<TransactionDirection>('given');
   const [editingTx, setEditingTx] = useState<LoanTransaction | null>(null);
+  const [offsetModalOpen, setOffsetModalOpen] = useState(false);
+  const [offsetInitialPersonId, setOffsetInitialPersonId] = useState<string | null>(null);
   const [aboutOpen, setAboutOpen] = useState(false);
 
   // Dark / Light theme
@@ -663,6 +670,27 @@ export default function App() {
     [effectivePeople, selectedPersonId],
   );
 
+  const activeCurrencyCounts = useMemo(() => {
+    const counts = new Map<CurrencyCode, number>();
+    for (const p of effectivePeople) {
+      if (!p.isArchived) {
+        counts.set(p.currency, (counts.get(p.currency) ?? 0) + 1);
+      }
+    }
+    return counts;
+  }, [effectivePeople]);
+
+  const canOffsetAny = useMemo(
+    () => Array.from(activeCurrencyCounts.values()).some((count) => count >= 2),
+    [activeCurrencyCounts],
+  );
+
+  const canOffsetSelectedPerson = Boolean(
+    selectedPerson &&
+      !selectedPerson.isArchived &&
+      (activeCurrencyCounts.get(selectedPerson.currency) ?? 0) >= 2,
+  );
+
   // Refs for stable Undo toast callbacks
   const trashRef = useRef(trashItems);
   trashRef.current = trashItems;
@@ -786,6 +814,27 @@ export default function App() {
     setTxModalPersonId(tx.personId);
     setTxModalDirection(tx.direction);
     setTxModalOpen(true);
+  };
+
+  const openOffsetModal = (personId: string | null = null) => {
+    setOffsetInitialPersonId(personId);
+    setOffsetModalOpen(true);
+  };
+
+  const handleConfirmOffset = async (input: OffsetAccountsInput) => {
+    if (isLocalMode) {
+      commitLocalState(localOffsetTwoAccounts(localStateRef.current, input, lang));
+      return;
+    }
+    if (!uid) throw new Error('Not authenticated');
+    const fromPerson = effectivePeople.find((p) => p.id === input.fromPersonId);
+    const toPerson = effectivePeople.find((p) => p.id === input.toPersonId);
+    if (!fromPerson || !toPerson) {
+      throw new Error('Selected account not found');
+    }
+    const fromTxs = transactionsByPerson.get(fromPerson.id) ?? [];
+    const toTxs = transactionsByPerson.get(toPerson.id) ?? [];
+    await offsetTwoAccounts(uid, input, fromPerson, fromTxs, toPerson, toTxs, lang);
   };
 
   const handleSavePerson = async (data: CreatePersonInput | UpdatePersonInput) => {
@@ -1181,6 +1230,12 @@ export default function App() {
                       <Cloud className="size-4" />
                       <span>{t.app.switchToGoogle}</span>
                     </DropdownMenuItem>
+                    {canOffsetAny && (
+                      <DropdownMenuItem onClick={() => openOffsetModal(selectedPerson?.id ?? null)}>
+                        <ArrowLeftRight className="size-4" />
+                        <span>{t.app.offsetAccounts}</span>
+                      </DropdownMenuItem>
+                    )}
                     <DropdownMenuItem
                       onClick={() => {
                         setSelectedPersonId(null);
@@ -1202,6 +1257,12 @@ export default function App() {
                   </>
                 ) : (
                   <>
+                    {!isCloudUnavailable && canOffsetAny && (
+                      <DropdownMenuItem onClick={() => openOffsetModal(selectedPerson?.id ?? null)}>
+                        <ArrowLeftRight className="size-4" />
+                        <span>{t.app.offsetAccounts}</span>
+                      </DropdownMenuItem>
+                    )}
                     <DropdownMenuItem
                       onClick={() => {
                         setSelectedPersonId(null);
@@ -1339,6 +1400,7 @@ export default function App() {
                 transactions={transactionsByPerson.get(selectedPerson.id) ?? []}
                 hideAmounts={hideAmounts}
                 catalog={currencyCatalog}
+                canOffsetWithOthers={canOffsetSelectedPerson}
                 onBack={() => setSelectedPersonId(null)}
                 onAddTransaction={(dirMode) => openNewTransactionModal(selectedPerson.id, dirMode)}
                 onEditTransaction={openEditTransactionModal}
@@ -1372,6 +1434,7 @@ export default function App() {
                   const pTxs = transactionsByPerson.get(selectedPerson.id) ?? [];
                   await settlePersonAccount(uid, selectedPerson, pTxs, lang);
                 }}
+                onOffsetWithOthers={() => openOffsetModal(selectedPerson.id)}
               />
             ) : activeTab === 'activity' ? (
               <ActivityTrashView
@@ -1741,6 +1804,23 @@ export default function App() {
           onSave={handleSaveTransaction}
           onCreateQuickPerson={handleQuickCreatePerson}
           onCreateCustomCurrency={handleCreateCustomCurrency}
+          onOpenOffset={canOffsetAny ? () => openOffsetModal(txModalPersonId) : undefined}
+        />
+      )}
+
+      {offsetModalOpen && (
+        <OffsetModal
+          key={offsetInitialPersonId ?? 'offset'}
+          isOpen={offsetModalOpen}
+          onClose={() => {
+            setOffsetModalOpen(false);
+            setOffsetInitialPersonId(null);
+          }}
+          people={effectivePeople}
+          initialPersonId={offsetInitialPersonId}
+          catalog={currencyCatalog}
+          hideAmounts={hideAmounts}
+          onConfirmOffset={handleConfirmOffset}
         />
       )}
 

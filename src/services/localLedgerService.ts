@@ -17,6 +17,7 @@ import { roundMoney, type LedgerBackupPayload } from '../utils/formatters';
 import {
   computeLedgerSummary,
   type CreatePersonInput,
+  type OffsetAccountsInput,
   type SaveCustomCurrencyInput,
   type TransactionInput,
   type UpdatePersonInput,
@@ -811,6 +812,112 @@ export function localSettlePersonAccount(
       currency: person.currency,
       direction,
     }),
+  });
+}
+
+export function localOffsetTwoAccounts(
+  state: LocalLedgerState,
+  input: OffsetAccountsInput,
+  lang: 'ar' | 'en' = 'ar',
+): LocalLedgerState {
+  const fromPerson = state.people.find((p) => p.id === input.fromPersonId);
+  const toPerson = state.people.find((p) => p.id === input.toPersonId);
+  if (!fromPerson || !toPerson || fromPerson.id === toPerson.id) {
+    throw new Error('Cannot offset invalid or identical accounts');
+  }
+  if (normalizeCurrencyCode(fromPerson.currency) !== normalizeCurrencyCode(toPerson.currency)) {
+    throw new Error('Offset parties must share the same currency');
+  }
+
+  const cleanAmount = roundMoney(Math.min(Math.max(input.amount, 0.01), BLUEPRINT_LIMITS.MAX_AMOUNT));
+  const cleanUserNote = clampString(input.note, 250);
+  const occurredAt = Timestamp.fromDate(input.occurredAt);
+  const now = Timestamp.now();
+
+  const fromNote = clampString(
+    lang === 'en'
+      ? cleanUserNote
+        ? `Offset with ${toPerson.name} — ${cleanUserNote}`
+        : `Offset with ${toPerson.name} (paid on your behalf)`
+      : cleanUserNote
+        ? `مقاصة مع ${toPerson.name} — ${cleanUserNote}`
+        : `مقاصة مع ${toPerson.name} (سدّد نيابةً عنك)`,
+    BLUEPRINT_LIMITS.NOTES_MAX,
+  );
+
+  const toNote = clampString(
+    lang === 'en'
+      ? cleanUserNote
+        ? `Offset from ${fromPerson.name} — ${cleanUserNote}`
+        : `Offset from ${fromPerson.name} (received amount)`
+      : cleanUserNote
+        ? `مقاصة من ${fromPerson.name} — ${cleanUserNote}`
+        : `مقاصة من ${fromPerson.name} (استلم المبلغ)`,
+    BLUEPRINT_LIMITS.NOTES_MAX,
+  );
+
+  const fromTx: LoanTransaction = {
+    id: generateLocalId(),
+    ownerId: LOCAL_OWNER_ID,
+    personId: fromPerson.id,
+    direction: 'received',
+    amount: cleanAmount,
+    note: fromNote,
+    category: 'settlement',
+    paymentMethod: 'other',
+    occurredAt,
+    dueDate: '',
+    createdAt: now,
+    updatedAt: now,
+  };
+
+  const toTx: LoanTransaction = {
+    id: generateLocalId(),
+    ownerId: LOCAL_OWNER_ID,
+    personId: toPerson.id,
+    direction: 'given',
+    amount: cleanAmount,
+    note: toNote,
+    category: 'settlement',
+    paymentMethod: 'other',
+    occurredAt,
+    dueDate: '',
+    createdAt: now,
+    updatedAt: now,
+  };
+
+  const transactions = [toTx, fromTx, ...state.transactions];
+  const people = state.people.map((p) => {
+    if (p.id === fromPerson.id || p.id === toPerson.id) {
+      return recomputePerson(p, transactions);
+    }
+    return p;
+  });
+
+  let activityLogs = pushActivityLog(state.activityLogs, {
+    action: 'account_offset',
+    personId: fromPerson.id,
+    personName: fromPerson.name,
+    summary: fromNote,
+    amount: cleanAmount,
+    currency: fromPerson.currency,
+    direction: 'received',
+  });
+  activityLogs = pushActivityLog(activityLogs, {
+    action: 'account_offset',
+    personId: toPerson.id,
+    personName: toPerson.name,
+    summary: toNote,
+    amount: cleanAmount,
+    currency: toPerson.currency,
+    direction: 'given',
+  });
+
+  return persistLocalStore({
+    ...state,
+    people,
+    transactions,
+    activityLogs,
   });
 }
 

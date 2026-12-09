@@ -640,7 +640,8 @@ export type ActivityAction =
   | 'tx_updated'
   | 'tx_deleted'
   | 'tx_restored'
-  | 'account_settled';
+  | 'account_settled'
+  | 'account_offset';
 
 export interface ActivityLog {
   id: string;
