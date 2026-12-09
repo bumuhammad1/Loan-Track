@@ -26,6 +26,8 @@ import {
   Info,
   Languages,
   LogOut,
+  Maximize2,
+  Minimize2,
   Moon,
   Plus,
   RefreshCw,
@@ -410,7 +412,77 @@ export default function App() {
       root.classList.remove('dark');
       localStorage.setItem('loan-ledger-theme', 'light');
     }
+    const themeMeta = document.querySelector('meta[name="theme-color"]');
+    if (themeMeta) {
+      themeMeta.setAttribute('content', darkMode ? '#0a0a0a' : '#ffffff');
+    }
   }, [darkMode]);
+
+  // Immersive Fullscreen API support (hides browser UI & status bar on Android browsers/PWAs)
+  const fullscreenSupported =
+    typeof document !== 'undefined' &&
+    Boolean(
+      document.fullscreenEnabled ||
+        (document as Document & { webkitFullscreenEnabled?: boolean }).webkitFullscreenEnabled,
+    );
+
+  const [isFullscreen, setIsFullscreen] = useState<boolean>(() => {
+    if (typeof document === 'undefined') return false;
+    return Boolean(
+      document.fullscreenElement ||
+        (document as Document & { webkitFullscreenElement?: Element | null }).webkitFullscreenElement,
+    );
+  });
+
+  useEffect(() => {
+    const handleFullscreenChange = () => {
+      setIsFullscreen(
+        Boolean(
+          document.fullscreenElement ||
+            (document as Document & { webkitFullscreenElement?: Element | null })
+              .webkitFullscreenElement,
+        ),
+      );
+    };
+    document.addEventListener('fullscreenchange', handleFullscreenChange);
+    document.addEventListener('webkitfullscreenchange', handleFullscreenChange);
+    return () => {
+      document.removeEventListener('fullscreenchange', handleFullscreenChange);
+      document.removeEventListener('webkitfullscreenchange', handleFullscreenChange);
+    };
+  }, []);
+
+  const handleToggleFullscreen = useCallback(async () => {
+    const doc = document as Document & {
+      webkitFullscreenElement?: Element | null;
+      webkitExitFullscreen?: () => Promise<void> | void;
+    };
+    const rootEl = document.documentElement as HTMLElement & {
+      webkitRequestFullscreen?: () => Promise<void> | void;
+    };
+    try {
+      const currentlyFull = Boolean(doc.fullscreenElement || doc.webkitFullscreenElement);
+      if (currentlyFull) {
+        if (doc.exitFullscreen) {
+          await doc.exitFullscreen();
+        } else if (doc.webkitExitFullscreen) {
+          await doc.webkitExitFullscreen();
+        }
+      } else if (rootEl.requestFullscreen) {
+        try {
+          await rootEl.requestFullscreen({ navigationUI: 'hide' });
+        } catch {
+          await rootEl.requestFullscreen();
+        }
+      } else if (rootEl.webkitRequestFullscreen) {
+        await rootEl.webkitRequestFullscreen();
+      } else {
+        toast.error(t.app.fullscreenError);
+      }
+    } catch {
+      toast.error(t.app.fullscreenError);
+    }
+  }, [t.app.fullscreenError]);
 
   // Network online/offline listeners
   useEffect(() => {
@@ -1354,7 +1426,7 @@ export default function App() {
       className="min-h-screen w-full overflow-x-clip bg-background text-foreground flex flex-col"
     >
       {/* Top Bar */}
-      <header className="no-print md:sticky md:top-0 z-40 w-full border-b bg-background/95 backdrop-blur supports-backdrop-filter:bg-background/60">
+      <header className="no-print md:sticky md:top-0 z-40 w-full border-b bg-background/95 backdrop-blur supports-backdrop-filter:bg-background/60 pt-[env(safe-area-inset-top)]">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 h-14 flex items-center justify-between gap-2 sm:gap-3">
           <button
             type="button"
@@ -1550,6 +1622,16 @@ export default function App() {
                       <Info className="size-4" />
                       <span>{t.app.aboutApp}</span>
                     </DropdownMenuItem>
+                    {fullscreenSupported && (
+                      <DropdownMenuItem onClick={() => void handleToggleFullscreen()}>
+                        {isFullscreen ? (
+                          <Minimize2 className="size-4" />
+                        ) : (
+                          <Maximize2 className="size-4" />
+                        )}
+                        <span>{isFullscreen ? t.app.exitFullscreen : t.app.enterFullscreen}</span>
+                      </DropdownMenuItem>
+                    )}
                     <DropdownMenuSeparator />
                     <DropdownMenuItem onClick={handleLeaveLocalMode}>
                       <LogOut className="size-4" />
@@ -1583,6 +1665,16 @@ export default function App() {
                       <Info className="size-4" />
                       <span>{t.app.aboutApp}</span>
                     </DropdownMenuItem>
+                    {fullscreenSupported && (
+                      <DropdownMenuItem onClick={() => void handleToggleFullscreen()}>
+                        {isFullscreen ? (
+                          <Minimize2 className="size-4" />
+                        ) : (
+                          <Maximize2 className="size-4" />
+                        )}
+                        <span>{isFullscreen ? t.app.exitFullscreen : t.app.enterFullscreen}</span>
+                      </DropdownMenuItem>
+                    )}
                     <DropdownMenuSeparator />
                     <DropdownMenuItem variant="destructive" onClick={() => void signOut(auth)}>
                       <LogOut className="size-4" />
@@ -1597,7 +1689,7 @@ export default function App() {
       </header>
 
       {/* Main Container */}
-      <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 pt-3 pb-20 md:py-7 space-y-4 sm:space-y-5 min-w-0">
+      <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 pt-3 pb-[calc(5rem+env(safe-area-inset-bottom))] md:py-7 space-y-4 sm:space-y-5 min-w-0">
         {isCloudUnavailable ? (
           /* Strict Disconnected Guard: Zero Data Shown When Unconnected */
           <Card className="p-8 sm:p-12 text-center max-w-xl mx-auto my-8">
@@ -2031,7 +2123,7 @@ export default function App() {
       {!isCloudUnavailable && (
         <nav
           aria-label={t.app.navHome}
-          className="no-print md:hidden fixed bottom-0 inset-x-0 z-40 h-14 border-t bg-background/95 backdrop-blur supports-backdrop-filter:bg-background/85 grid grid-cols-4 items-center px-1.5"
+          className="no-print md:hidden fixed bottom-0 inset-x-0 z-40 h-[calc(3.5rem+env(safe-area-inset-bottom))] pb-[env(safe-area-inset-bottom)] border-t bg-background/95 backdrop-blur supports-backdrop-filter:bg-background/85 grid grid-cols-4 items-center px-1.5"
         >
           <button
             type="button"
@@ -2196,6 +2288,9 @@ export default function App() {
         onCreateCustomCurrency={handleCreateCustomCurrency}
         onImportJsonBackup={handleImportJsonBackup}
         onConnectGoogle={handleConnectGoogle}
+        fullscreenSupported={fullscreenSupported}
+        isFullscreen={isFullscreen}
+        onToggleFullscreen={() => void handleToggleFullscreen()}
         onSignOutOrLeave={() => {
           if (isLocalMode) {
             handleLeaveLocalMode();

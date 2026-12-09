@@ -27,7 +27,8 @@ export default defineConfig(() => {
             'Personal loans and debts ledger with independent currency cards, privacy masking, JSON backups, and cloud sync.',
           theme_color: '#0f172a',
           background_color: '#ffffff',
-          display: 'standalone',
+          display: 'fullscreen',
+          display_override: ['fullscreen', 'standalone'],
           start_url: base,
           scope: base,
           icons: [

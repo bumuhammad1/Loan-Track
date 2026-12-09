@@ -55,6 +55,9 @@ export interface LocaleMessages {
     backupSectionTitle: string;
     reportsAndSettings: string;
     offsetAccounts: string;
+    enterFullscreen: string;
+    exitFullscreen: string;
+    fullscreenError: string;
     signOut: string;
     offlineTitle: string;
     offlineDesc: string;
@@ -550,6 +553,9 @@ export const arMessages: LocaleMessages = {
     backupSectionTitle: 'النسخ الاحتياطي والتصدير',
     reportsAndSettings: 'التقارير والإحصائيات',
     offsetAccounts: 'مقاصة بين طرفين',
+    enterFullscreen: 'ملء الشاشة (إخفاء الشريط)',
+    exitFullscreen: 'إظهار شريط الهاتف',
+    fullscreenError: 'تعذّر تفعيل ملء الشاشة من هذا المتصفح',
     signOut: 'تسجيل الخروج',
     offlineTitle: 'لا يوجد اتصال بالشبكة',
     offlineDesc:

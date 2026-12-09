@@ -34,6 +34,9 @@ export const enMessages: LocaleMessages = {
     backupSectionTitle: 'Backup & Export',
     reportsAndSettings: 'Reports & Insights',
     offsetAccounts: 'Two-Party Offset',
+    enterFullscreen: 'Fullscreen (Hide status bar)',
+    exitFullscreen: 'Show phone status bar',
+    fullscreenError: 'Fullscreen mode is unavailable in this browser',
     signOut: 'Sign out',
     offlineTitle: 'No Cloud Connection',
     offlineDesc:

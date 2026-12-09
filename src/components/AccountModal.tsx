@@ -7,6 +7,8 @@ import {
   FileJson,
   HardDrive,
   LogOut,
+  Maximize2,
+  Minimize2,
   Upload,
 } from 'lucide-react';
 import {
@@ -67,6 +69,9 @@ interface AccountModalProps {
   onImportJsonBackup: (payload: LedgerBackupPayload) => Promise<{ peopleCount: number; txCount: number }>;
   onConnectGoogle: () => void;
   onSignOutOrLeave: () => void;
+  fullscreenSupported: boolean;
+  isFullscreen: boolean;
+  onToggleFullscreen: () => void;
 }
 
 export function AccountModal({
@@ -86,6 +91,9 @@ export function AccountModal({
   onImportJsonBackup,
   onConnectGoogle,
   onSignOutOrLeave,
+  fullscreenSupported,
+  isFullscreen,
+  onToggleFullscreen,
 }: AccountModalProps) {
   const { t, lang, dir } = useI18n();
   const [pendingBackup, setPendingBackup] = useState<LedgerBackupPayload | null>(null);
@@ -278,6 +286,22 @@ export function AccountModal({
 
               <div className="flex flex-wrap items-center gap-2">
                 <PWAInstallButton />
+                {fullscreenSupported && (
+                  <Button
+                    type="button"
+                    variant={isFullscreen ? 'secondary' : 'outline'}
+                    size="sm"
+                    onClick={onToggleFullscreen}
+                    className="h-9 gap-2 text-xs"
+                  >
+                    {isFullscreen ? (
+                      <Minimize2 className="size-3.5 shrink-0" />
+                    ) : (
+                      <Maximize2 className="size-3.5 shrink-0" />
+                    )}
+                    <span>{isFullscreen ? t.app.exitFullscreen : t.app.enterFullscreen}</span>
+                  </Button>
+                )}
               </div>
             </section>
           </div>
