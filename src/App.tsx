@@ -218,6 +218,87 @@ export default function App() {
   const [offsetInitialPersonId, setOffsetInitialPersonId] = useState<string | null>(null);
   const [aboutOpen, setAboutOpen] = useState(false);
 
+  // Double-back to exit handler for PWA
+  const lastBackPressRef = useRef<number>(0);
+  const navStateRef = useRef({
+    selectedPersonId,
+    activeTab,
+    personModalOpen,
+    txModalOpen,
+    offsetModalOpen,
+    aboutOpen,
+    lang,
+  });
+  navStateRef.current = {
+    selectedPersonId,
+    activeTab,
+    personModalOpen,
+    txModalOpen,
+    offsetModalOpen,
+    aboutOpen,
+    lang,
+  };
+
+  useEffect(() => {
+    window.history.pushState(null, '', window.location.href);
+
+    const handlePopState = () => {
+      const state = navStateRef.current;
+
+      // 1. Close any open modal first
+      if (state.personModalOpen) {
+        setPersonModalOpen(false);
+        setEditingPerson(null);
+        window.history.pushState(null, '', window.location.href);
+        return;
+      }
+      if (state.txModalOpen) {
+        setTxModalOpen(false);
+        setEditingTx(null);
+        window.history.pushState(null, '', window.location.href);
+        return;
+      }
+      if (state.offsetModalOpen) {
+        setOffsetModalOpen(false);
+        setOffsetInitialPersonId(null);
+        window.history.pushState(null, '', window.location.href);
+        return;
+      }
+      if (state.aboutOpen) {
+        setAboutOpen(false);
+        window.history.pushState(null, '', window.location.href);
+        return;
+      }
+
+      // 2. Return from person details or sub-tabs to Home
+      if (state.selectedPersonId) {
+        setSelectedPersonId(null);
+        window.history.pushState(null, '', window.location.href);
+        return;
+      }
+      if (state.activeTab !== 'home') {
+        setActiveTab('home');
+        window.history.pushState(null, '', window.location.href);
+        return;
+      }
+
+      // 3. On Home screen: require double press within 2 seconds to exit
+      const now = Date.now();
+      if (now - lastBackPressRef.current < 2000) {
+        window.history.back();
+      } else {
+        lastBackPressRef.current = now;
+        toast(state.lang === 'ar' ? 'اضغط مرة أخرى للخروج' : 'Press back again to exit', {
+          duration: 2000,
+        });
+        window.history.pushState(null, '', window.location.href);
+      }
+    };
+
+    window.addEventListener('popstate', handlePopState);
+    return () => window.removeEventListener('popstate', handlePopState);
+  }, []);
+
   // Dark / Light theme
   const [darkMode, setDarkMode] = useState<boolean>(() => {
     if (typeof window === 'undefined') return false;
@@ -1829,4 +1910,4 @@ export default function App() {
       <Toaster theme={darkMode ? 'dark' : 'light'} position="top-center" dir={dir} />
     </div>
   );
-}
+      }
