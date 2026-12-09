@@ -232,5 +232,5 @@ export function normalizeCurrencyCode(raw: string): CurrencyCode {
     .toUpperCase()
     .replace(/[^A-Z0-9]/g, '')
     .slice(0, 10);
-  return cleaned || DEFAULT_CURRENCY;
+  return cleaned.length >= 2 ? cleaned : DEFAULT_CURRENCY;
 }

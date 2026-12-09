@@ -823,7 +823,8 @@ export async function restoreTrashItem(
         createdAt: tItem.occurredAt,
         updatedAt: tItem.occurredAt,
       }));
-      const summary = computeLedgerSummary(syntheticTxs);
+      const existingPersonTxs = activeTransactionsByPerson.get(item.personId) ?? [];
+      const summary = computeLedgerSummary([...existingPersonTxs, ...syntheticTxs]);
       const CHUNK_SIZE = 150;
 
       if (linkedTxItems.length === 0) {
@@ -833,7 +834,7 @@ export async function restoreTrashItem(
         } else {
           batch.set(personRef, {
             ownerId: uid,
-            name: clampString(item.personName, BLUEPRINT_LIMITS.PERSON_NAME_MAX),
+            name: clampString(item.personName || '—', BLUEPRINT_LIMITS.PERSON_NAME_MAX) || '—',
             phone: clampString(item.phone, BLUEPRINT_LIMITS.PHONE_MAX),
             relation: clampString(item.relation, BLUEPRINT_LIMITS.RELATION_MAX),
             notes: clampString(item.personNotes, BLUEPRINT_LIMITS.NOTES_MAX),
@@ -877,12 +878,16 @@ export async function restoreTrashItem(
               totalReceived: summary.totalReceived,
               transactionCount: summary.transactionCount,
               lastActivityAt: summary.lastActivityAt,
+              dueDate:
+                summary.netBalance === 0
+                  ? ''
+                  : existingPerson.dueDate || clampString(item.dueDate, BLUEPRINT_LIMITS.DUE_DATE_MAX),
               updatedAt: now,
             });
           } else {
             batch.set(personRef, {
               ownerId: uid,
-              name: clampString(item.personName, BLUEPRINT_LIMITS.PERSON_NAME_MAX),
+              name: clampString(item.personName || '—', BLUEPRINT_LIMITS.PERSON_NAME_MAX) || '—',
               phone: clampString(item.phone, BLUEPRINT_LIMITS.PHONE_MAX),
               relation: clampString(item.relation, BLUEPRINT_LIMITS.RELATION_MAX),
               notes: clampString(item.personNotes, BLUEPRINT_LIMITS.NOTES_MAX),
@@ -983,7 +988,11 @@ export async function restoreTrashItem(
     } else {
       batch.set(personRef, {
         ownerId: uid,
-        name: clampString(trashedParent?.personName ?? item.personName, BLUEPRINT_LIMITS.PERSON_NAME_MAX),
+        name:
+          clampString(
+            (trashedParent?.personName ?? item.personName) || '—',
+            BLUEPRINT_LIMITS.PERSON_NAME_MAX,
+          ) || '—',
         phone: clampString(trashedParent?.phone ?? '', BLUEPRINT_LIMITS.PHONE_MAX),
         relation: clampString(trashedParent?.relation ?? 'other', BLUEPRINT_LIMITS.RELATION_MAX),
         notes: clampString(trashedParent?.personNotes ?? '', BLUEPRINT_LIMITS.NOTES_MAX),
@@ -1342,7 +1351,7 @@ export async function offsetTwoAccounts(
 export async function importBackupToCloud(
   uid: string,
   backup: LedgerBackupPayload,
-): Promise<{ peopleCount: number; txCount: number }> {
+): Promise<{ peopleCount: number; txCount: number; personIdMap: Record<string, string> }> {
   const path = `users/${uid}/people`;
   const CHUNK_SIZE = 150;
 
@@ -1365,9 +1374,11 @@ export async function importBackupToCloud(
 
     let importedPeople = 0;
     let importedTxs = 0;
+    const personIdMap: Record<string, string> = {};
 
     for (const p of backup.people) {
       const personRef = doc(collection(db, 'users', uid, 'people'));
+      personIdMap[p.id] = personRef.id;
       const pTxs = txByOldPerson.get(p.id) ?? [];
       const cleanName = clampString(p.name, BLUEPRINT_LIMITS.PERSON_NAME_MAX) || '—';
       const cleanCurrency = normalizeCurrencyCode(p.currency);
@@ -1497,7 +1508,7 @@ export async function importBackupToCloud(
       importedPeople += 1;
     }
 
-    return { peopleCount: importedPeople, txCount: importedTxs };
+    return { peopleCount: importedPeople, txCount: importedTxs, personIdMap };
   } catch (error) {
     handleFirestoreError(error, OperationType.WRITE, path);
   }
@@ -1577,12 +1588,14 @@ export async function migrateLocalStoreToCloud(
             groupIdMap.get(item.batchGroupId) ??
             sanitizeId(item.batchGroupId, tRef.id);
           groupIdMap.set(item.batchGroupId, mappedGroup);
+          const mappedPersonId =
+            result.personIdMap[item.personId] ?? sanitizeId(item.personId, tRef.id);
           batch.set(tRef, {
             ownerId: uid,
             itemType: item.itemType,
             originalId: sanitizeId(item.originalId, tRef.id),
             batchGroupId: mappedGroup,
-            personId: sanitizeId(item.personId, tRef.id),
+            personId: mappedPersonId,
             personName: clampString(item.personName || '—', BLUEPRINT_LIMITS.PERSON_NAME_MAX) || '—',
             currency: normalizeCurrencyCode(item.currency),
             direction: item.direction,
@@ -1603,7 +1616,7 @@ export async function migrateLocalStoreToCloud(
       }
     }
 
-    return result;
+    return { peopleCount: result.peopleCount, txCount: result.txCount };
   } catch (error) {
     handleFirestoreError(error, OperationType.WRITE, path);
   }

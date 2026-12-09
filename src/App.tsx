@@ -1645,15 +1645,17 @@ export default function App() {
                         <span>{t.app.offsetAccounts}</span>
                       </DropdownMenuItem>
                     )}
-                    <DropdownMenuItem
-                      onClick={() => {
-                        setSelectedPersonId(null);
-                        setActiveTab('reports');
-                      }}
-                    >
-                      <Scale className="size-4" />
-                      <span>{t.app.reportsAndSettings}</span>
-                    </DropdownMenuItem>
+                    {!isCloudUnavailable && (
+                      <DropdownMenuItem
+                        onClick={() => {
+                          setSelectedPersonId(null);
+                          setActiveTab('reports');
+                        }}
+                      >
+                        <Scale className="size-4" />
+                        <span>{t.app.reportsAndSettings}</span>
+                      </DropdownMenuItem>
+                    )}
                     <DropdownMenuItem onClick={() => setAboutOpen(true)}>
                       <Info className="size-4" />
                       <span>{t.app.aboutApp}</span>
