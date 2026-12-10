@@ -526,6 +526,29 @@ export interface LocaleMessages {
     reloadBtn: string;
     unexpected: string;
   };
+
+  picker: {
+    selectDate: string;
+    selectDateTime: string;
+    dateDialogTitle: string;
+    dateTimeDialogTitle: string;
+    prevMonthAria: string;
+    nextMonthAria: string;
+    switchMonthsAria: string;
+    prevYearAria: string;
+    nextYearAria: string;
+    timeLabel: string;
+    hourLabel: string;
+    minuteLabel: string;
+    amLabel: string;
+    pmLabel: string;
+    todayBtn: string;
+    nowBtn: string;
+    clearBtn: string;
+    applyBtn: string;
+    closeBtn: string;
+    cancelBtn: string;
+  };
 }
 
 export const arMessages: LocaleMessages = {
@@ -577,8 +600,8 @@ export const arMessages: LocaleMessages = {
       emerald: 'زمردي مالي',
       teal: 'فيروزي بحري',
       violet: 'بنفسجي عصري',
-      amber: 'ذهبي دافئ',
-      rose: 'ياقوتي',
+      amber: 'البيج',
+      rose: 'عنابي قطر (الأدعم)',
       mono: 'محايد كلاسيكي',
     },
   },
@@ -1106,5 +1129,28 @@ export const arMessages: LocaleMessages = {
     genericDesc: 'حدث خطأ أثناء الاتصال بقاعدة البيانات السحابية. يُرجى إعادة تحميل الصفحة والمحاولة مجدداً.',
     reloadBtn: 'إعادة تحميل الصفحة',
     unexpected: 'حدث خطأ غير متوقع',
+  },
+
+  picker: {
+    selectDate: 'اختر التاريخ',
+    selectDateTime: 'اختر التاريخ والوقت',
+    dateDialogTitle: 'تحديد التاريخ',
+    dateTimeDialogTitle: 'تحديد التاريخ والوقت',
+    prevMonthAria: 'الشهر السابق',
+    nextMonthAria: 'الشهر التالي',
+    switchMonthsAria: 'اختيار الشهر والسنة',
+    prevYearAria: 'السنة السابقة',
+    nextYearAria: 'السنة التالية',
+    timeLabel: 'الوقت',
+    hourLabel: 'الساعة',
+    minuteLabel: 'الدقيقة',
+    amLabel: 'ص',
+    pmLabel: 'م',
+    todayBtn: 'اليوم',
+    nowBtn: 'الآن',
+    clearBtn: 'مسح',
+    applyBtn: 'تأكيد',
+    closeBtn: 'إغلاق',
+    cancelBtn: 'إلغاء',
   },
 };

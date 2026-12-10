@@ -29,6 +29,7 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 import { Textarea } from '@/components/ui/textarea';
+import { DateTimePicker } from './DateTimePicker';
 import { useI18n, type Language } from '../locales';
 import {
   BLUEPRINT_LIMITS,
@@ -642,23 +643,24 @@ export function TransactionModal({
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div className="space-y-2">
                     <Label htmlFor="tx-occurred-at">{t.txModal.occurredAtLabel}</Label>
-                    <Input
+                    <DateTimePicker
                       id="tx-occurred-at"
-                      type="datetime-local"
+                      mode="datetime"
                       value={occurredAtStr}
-                      onChange={(e) => setOccurredAtStr(e.target.value)}
-                      className="h-10 font-mono-num bg-background"
+                      onChange={setOccurredAtStr}
+                      ariaLabel={t.txModal.occurredAtLabel}
                     />
                   </div>
 
                   <div className="space-y-2">
                     <Label htmlFor="tx-due-date">{t.txModal.dueDateLabel}</Label>
-                    <Input
+                    <DateTimePicker
                       id="tx-due-date"
-                      type="date"
+                      mode="date"
                       value={dueDate}
-                      onChange={(e) => setDueDate(e.target.value)}
-                      className="h-10 font-mono-num bg-background"
+                      onChange={setDueDate}
+                      allowClear
+                      ariaLabel={t.txModal.dueDateLabel}
                     />
                   </div>
                 </div>

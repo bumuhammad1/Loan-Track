@@ -20,6 +20,7 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 import { Textarea } from '@/components/ui/textarea';
+import { DateTimePicker } from './DateTimePicker';
 import { useI18n, type Language } from '../locales';
 import {
   BLUEPRINT_LIMITS,
@@ -478,13 +479,12 @@ export function OffsetModal({
             {/* Date & Time */}
             <div className="space-y-1.5">
               <Label htmlFor="offset-occurred-at">{t.offsetModal.occurredAtLabel}</Label>
-              <Input
+              <DateTimePicker
                 id="offset-occurred-at"
-                type="datetime-local"
+                mode="datetime"
                 value={occurredAtStr}
-                onChange={(e) => setOccurredAtStr(e.target.value)}
-                required
-                className="h-10 font-mono-num"
+                onChange={setOccurredAtStr}
+                ariaLabel={t.offsetModal.occurredAtLabel}
               />
             </div>
 

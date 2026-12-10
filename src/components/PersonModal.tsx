@@ -19,6 +19,7 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 import { Textarea } from '@/components/ui/textarea';
+import { DateTimePicker } from './DateTimePicker';
 import { useI18n } from '../locales';
 import {
   BLUEPRINT_LIMITS,
@@ -278,12 +279,13 @@ export function PersonModal({
 
             <div className="space-y-2 sm:col-span-2">
               <Label htmlFor="person-due-date">{t.personModal.dueDateLabel}</Label>
-              <Input
+              <DateTimePicker
                 id="person-due-date"
-                type="date"
+                mode="date"
                 value={dueDate}
-                onChange={(e) => setDueDate(e.target.value)}
-                className="h-10 font-mono-num"
+                onChange={setDueDate}
+                allowClear
+                ariaLabel={t.personModal.dueDateLabel}
               />
             </div>
           </div>
