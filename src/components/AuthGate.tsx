@@ -1,16 +1,25 @@
 import { useState } from 'react';
 import { signInWithPopup } from 'firebase/auth';
-import { HardDrive, Info, Languages, Lock, Maximize2, Minimize2, Moon, Sun } from 'lucide-react';
+import { Check, HardDrive, Info, Languages, Lock, Moon, Palette, Sun } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
 import { auth, googleProvider } from '../firebase';
-import { useFullscreen } from '../hooks/useFullscreen';
 import { useI18n } from '../locales';
+import { COLOR_THEMES, type ColorThemeId } from '../utils/themes';
 import { AboutDialog } from './AboutDialog';
 import { PWAInstallButton } from './PWAInstallButton';
 
 interface AuthGateProps {
   darkMode: boolean;
   onToggleDarkMode: () => void;
+  colorTheme: ColorThemeId;
+  onChangeColorTheme: (theme: ColorThemeId) => void;
   onEnterLocalMode: () => void;
 }
 
@@ -62,12 +71,11 @@ function GoogleMark() {
 export function AuthGate({
   darkMode,
   onToggleDarkMode,
+  colorTheme,
+  onChangeColorTheme,
   onEnterLocalMode,
 }: AuthGateProps) {
   const { t, dir, toggleLang } = useI18n();
-  const { fullscreenSupported, isFullscreen, toggleFullscreen } = useFullscreen(
-    t.app.fullscreenError,
-  );
   const [loading, setLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [aboutOpen, setAboutOpen] = useState(false);
@@ -96,7 +104,7 @@ export function AuthGate({
       dir={dir}
       className="min-h-dvh w-full overflow-x-clip bg-background text-foreground flex flex-col"
     >
-      <header className="sticky top-0 z-40 w-full border-b bg-background/95 backdrop-blur supports-backdrop-filter:bg-background/60 pt-[env(safe-area-inset-top)]">
+      <header className="sticky top-0 z-40 w-full border-b bg-background/95 backdrop-blur supports-backdrop-filter:bg-background/70 pt-[env(safe-area-inset-top)]">
         <div className="max-w-6xl mx-auto px-4 sm:px-6 h-14 flex items-center justify-between gap-3">
           <div className="flex items-center gap-2.5 shrink-0">
             <BrandMark className="size-6.5 rounded-md shrink-0" />
@@ -119,21 +127,56 @@ export function AuthGate({
               <span>{t.switchLangLabel}</span>
             </Button>
 
-            {fullscreenSupported && (
-              <Button
-                type="button"
-                variant={isFullscreen ? 'secondary' : 'ghost'}
-                size="icon"
-                className="size-8 sm:size-9"
-                data-fullscreen-toggle="true"
-                onClick={() => void toggleFullscreen()}
-                aria-pressed={isFullscreen}
-                aria-label={isFullscreen ? t.app.exitFullscreen : t.app.enterFullscreen}
-                title={isFullscreen ? t.app.exitFullscreen : t.app.enterFullscreen}
+            <DropdownMenu>
+              <DropdownMenuTrigger
+                render={
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon"
+                    className="size-9"
+                    aria-label={t.app.colorThemeTitle}
+                    title={t.app.colorThemeTitle}
+                  />
+                }
               >
-                {isFullscreen ? <Minimize2 className="size-4" /> : <Maximize2 className="size-4" />}
-              </Button>
-            )}
+                <Palette className="size-4 text-accent-foreground" />
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end" className="w-56 p-2">
+                <DropdownMenuLabel className="text-xs font-semibold px-1.5 py-1">
+                  {t.app.colorThemeTitle}
+                </DropdownMenuLabel>
+                <DropdownMenuSeparator className="my-1" />
+                <div className="grid grid-cols-1 gap-1">
+                  {COLOR_THEMES.map((themeOption) => {
+                    const selected = colorTheme === themeOption.id;
+                    const swatch = darkMode ? themeOption.swatchDark : themeOption.swatchLight;
+                    return (
+                      <button
+                        key={themeOption.id}
+                        type="button"
+                        onClick={() => onChangeColorTheme(themeOption.id)}
+                        className={`flex items-center justify-between gap-2.5 w-full rounded-lg px-2.5 py-2 text-xs transition-colors cursor-pointer ${
+                          selected
+                            ? 'bg-accent text-accent-foreground font-semibold'
+                            : 'text-foreground hover:bg-muted/70'
+                        }`}
+                      >
+                        <span className="flex items-center gap-2.5 min-w-0">
+                          <span
+                            className="size-4 rounded-full shrink-0 border border-black/15 dark:border-white/20 shadow-xs"
+                            style={{ backgroundColor: swatch }}
+                            aria-hidden="true"
+                          />
+                          <span className="truncate">{t.app.colorThemeNames[themeOption.id]}</span>
+                        </span>
+                        {selected && <Check className="size-3.5 text-accent-foreground shrink-0" />}
+                      </button>
+                    );
+                  })}
+                </div>
+              </DropdownMenuContent>
+            </DropdownMenu>
 
             <Button
               type="button"

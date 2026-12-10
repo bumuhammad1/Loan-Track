@@ -175,7 +175,7 @@ export function OverviewSummary({
               <button
                 type="button"
                 onClick={onClearCurrencyFilter}
-                className="inline-flex items-center gap-1 rounded-md border bg-background px-2 py-0.5 text-[11px] font-medium text-foreground hover:bg-muted transition-colors cursor-pointer"
+                className="inline-flex items-center gap-1 rounded-md border border-primary/30 bg-accent px-2 py-0.5 text-[11px] font-medium text-accent-foreground hover:bg-primary/15 transition-colors cursor-pointer"
               >
                 <span>{t.kpi.clearCurrencyFilter}</span>
                 <X className="size-3" />
@@ -196,7 +196,7 @@ export function OverviewSummary({
               onToggleCurrencyFilter ? 'cursor-pointer' : ''
             } ${
               isSelected
-                ? 'bg-accent/70 ring-1 ring-inset ring-foreground/20'
+                ? 'bg-accent/65 ring-1 ring-inset ring-primary/35'
                 : onToggleCurrencyFilter
                   ? 'hover:bg-muted/40'
                   : ''

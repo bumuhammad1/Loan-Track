@@ -294,7 +294,7 @@ export function TransactionModal({
                 onClick={() => setDirection('given')}
                 className={`p-3 rounded-xl border text-start transition-all cursor-pointer ${
                   direction === 'given'
-                    ? 'border-red-600 bg-red-500/10 text-red-700 dark:text-red-300 ring-1 ring-red-600/30'
+                    ? 'border-red-500 bg-red-500/15 text-red-600 dark:text-red-400 ring-1 ring-red-500/35'
                     : 'border-border bg-background hover:bg-muted/50 text-foreground'
                 }`}
               >
@@ -310,7 +310,7 @@ export function TransactionModal({
                 onClick={() => setDirection('received')}
                 className={`p-3 rounded-xl border text-start transition-all cursor-pointer ${
                   direction === 'received'
-                    ? 'border-emerald-600 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 ring-1 ring-emerald-600/30'
+                    ? 'border-emerald-500 bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 ring-1 ring-emerald-500/35'
                     : 'border-border bg-background hover:bg-muted/50 text-foreground'
                 }`}
               >

@@ -1,14 +1,14 @@
 import { useRef, useState, type ChangeEvent } from 'react';
 import { toast } from 'sonner';
 import {
+  Check,
   Cloud,
   Coins,
   Download,
   FileJson,
   HardDrive,
   LogOut,
-  Maximize2,
-  Minimize2,
+  Palette,
   Upload,
 } from 'lucide-react';
 import {
@@ -49,6 +49,7 @@ import {
   parseJsonBackup,
   type LedgerBackupPayload,
 } from '../utils/formatters';
+import { COLOR_THEMES, type ColorThemeId } from '../utils/themes';
 import { CurrencyCombobox } from './CurrencyCombobox';
 import { PWAInstallButton } from './PWAInstallButton';
 
@@ -59,6 +60,9 @@ interface AccountModalProps {
   userEmail: string;
   userPhotoUrl: string;
   isLocalMode: boolean;
+  darkMode: boolean;
+  colorTheme: ColorThemeId;
+  onChangeColorTheme: (theme: ColorThemeId) => void;
   defaultCurrency: CurrencyCode;
   catalog: CurrencyDefinition[];
   customCurrencies: CustomCurrencyRecord[];
@@ -69,9 +73,6 @@ interface AccountModalProps {
   onImportJsonBackup: (payload: LedgerBackupPayload) => Promise<{ peopleCount: number; txCount: number }>;
   onConnectGoogle: () => void;
   onSignOutOrLeave: () => void;
-  fullscreenSupported: boolean;
-  isFullscreen: boolean;
-  onToggleFullscreen: () => void;
 }
 
 export function AccountModal({
@@ -81,6 +82,9 @@ export function AccountModal({
   userEmail,
   userPhotoUrl,
   isLocalMode,
+  darkMode,
+  colorTheme,
+  onChangeColorTheme,
   defaultCurrency,
   catalog,
   customCurrencies,
@@ -91,9 +95,6 @@ export function AccountModal({
   onImportJsonBackup,
   onConnectGoogle,
   onSignOutOrLeave,
-  fullscreenSupported,
-  isFullscreen,
-  onToggleFullscreen,
 }: AccountModalProps) {
   const { t, lang, dir } = useI18n();
   const [pendingBackup, setPendingBackup] = useState<LedgerBackupPayload | null>(null);
@@ -147,7 +148,7 @@ export function AccountModal({
               <div className="flex items-center gap-3 min-w-0">
                 <Avatar size="lg" className="shrink-0">
                   {!isLocalMode && userPhotoUrl && <AvatarImage src={userPhotoUrl} alt={userName} />}
-                  <AvatarFallback className="text-xs sm:text-sm font-semibold whitespace-nowrap bg-primary/10 text-primary">
+                  <AvatarFallback className="text-xs sm:text-sm font-semibold whitespace-nowrap bg-accent text-accent-foreground">
                     {isLocalMode ? <HardDrive className="size-4" /> : initials}
                   </AvatarFallback>
                 </Avatar>
@@ -223,6 +224,57 @@ export function AccountModal({
 
             <Separator />
 
+            {/* App Color & Identity */}
+            <section className="space-y-3">
+              <div className="space-y-0.5">
+                <h3 className="text-sm font-semibold flex items-center gap-2">
+                  <Palette className="size-4 text-accent-foreground shrink-0" />
+                  <span>{t.app.colorThemeTitle}</span>
+                </h3>
+                <p className="text-xs text-muted-foreground leading-relaxed">
+                  {t.app.colorThemeDesc}
+                </p>
+              </div>
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                {COLOR_THEMES.map((themeOption) => {
+                  const selected = colorTheme === themeOption.id;
+                  const swatch = darkMode ? themeOption.swatchDark : themeOption.swatchLight;
+                  return (
+                    <button
+                      key={themeOption.id}
+                      type="button"
+                      aria-pressed={selected}
+                      onClick={() => onChangeColorTheme(themeOption.id)}
+                      className={`min-h-10 rounded-xl border px-2.5 py-2 flex items-center gap-2 text-xs transition-all cursor-pointer ${
+                        selected
+                          ? 'border-primary bg-accent text-accent-foreground font-semibold ring-1 ring-primary/30'
+                          : 'border-border bg-card text-foreground hover:bg-muted/60'
+                      }`}
+                    >
+                      <span
+                        className="size-4 rounded-full shrink-0 flex items-center justify-center border border-black/15 dark:border-white/20"
+                        style={{ backgroundColor: swatch }}
+                        aria-hidden="true"
+                      >
+                        {selected && (
+                          <Check
+                            className={`size-2.5 stroke-[3] ${
+                              (darkMode ? themeOption.darkInkOnDark : themeOption.darkInkOnLight)
+                                ? 'text-neutral-950'
+                                : 'text-white'
+                            }`}
+                          />
+                        )}
+                      </span>
+                      <span className="truncate">{t.app.colorThemeNames[themeOption.id]}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            </section>
+
+            <Separator />
+
             {/* Backup & Export Actions */}
             <section className="space-y-3">
               <div className="space-y-0.5">
@@ -286,23 +338,6 @@ export function AccountModal({
 
               <div className="flex flex-wrap items-center gap-2">
                 <PWAInstallButton />
-                {fullscreenSupported && (
-                  <Button
-                    type="button"
-                    variant={isFullscreen ? 'secondary' : 'outline'}
-                    size="sm"
-                    data-fullscreen-toggle="true"
-                    onClick={onToggleFullscreen}
-                    className="h-9 gap-2 text-xs"
-                  >
-                    {isFullscreen ? (
-                      <Minimize2 className="size-3.5 shrink-0" />
-                    ) : (
-                      <Maximize2 className="size-3.5 shrink-0" />
-                    )}
-                    <span>{isFullscreen ? t.app.exitFullscreen : t.app.enterFullscreen}</span>
-                  </Button>
-                )}
               </div>
             </section>
           </div>

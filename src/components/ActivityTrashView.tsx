@@ -220,8 +220,8 @@ export function ActivityTrashView({
                             isPerson
                               ? 'bg-muted text-foreground'
                               : isGiven
-                                ? 'bg-red-500/10 text-red-600 dark:text-red-400'
-                                : 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400'
+                                ? 'bg-red-500/15 text-red-600 dark:text-red-400'
+                                : 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400'
                           }`}
                         >
                           {isPerson ? (
@@ -352,13 +352,13 @@ export function ActivityTrashView({
                         <div
                           className={`size-9 rounded-full flex items-center justify-center shrink-0 mt-0.5 ${
                             isRestored
-                              ? 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400'
+                              ? 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400'
                               : isDeleted
-                                ? 'bg-red-500/10 text-red-600 dark:text-red-400'
+                                ? 'bg-red-500/15 text-red-600 dark:text-red-400'
                                 : log.direction === 'given'
-                                  ? 'bg-red-500/10 text-red-600 dark:text-red-400'
+                                  ? 'bg-red-500/15 text-red-600 dark:text-red-400'
                                   : log.direction === 'received'
-                                    ? 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400'
+                                    ? 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400'
                                     : 'bg-muted text-foreground'
                           }`}
                         >

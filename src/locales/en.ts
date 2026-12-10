@@ -34,9 +34,6 @@ export const enMessages: LocaleMessages = {
     backupSectionTitle: 'Backup & Export',
     reportsAndSettings: 'Reports & Insights',
     offsetAccounts: 'Two-Party Offset',
-    enterFullscreen: 'Fullscreen (Hide status bar)',
-    exitFullscreen: 'Show phone status bar',
-    fullscreenError: 'Fullscreen mode is unavailable in this browser',
     signOut: 'Sign out',
     offlineTitle: 'No Cloud Connection',
     offlineDesc:
@@ -44,6 +41,18 @@ export const enMessages: LocaleMessages = {
     retryConnection: 'Retry Connection',
     useLocalInstead: 'Switch to Local Mode',
     checkingConnection: 'Checking connection...',
+    colorThemeTitle: 'App Color & Accent',
+    colorThemeDesc: 'Choose your preferred palette for buttons, surfaces, and highlights in light and dark modes.',
+    colorThemeQuickLabel: 'App Color',
+    colorThemeNames: {
+      cobalt: 'Royal Blue',
+      emerald: 'Emerald',
+      teal: 'Ocean Teal',
+      violet: 'Violet',
+      amber: 'Warm Gold',
+      rose: 'Ruby Rose',
+      mono: 'Classic Neutral',
+    },
   },
 
   auth: {

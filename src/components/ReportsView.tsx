@@ -331,12 +331,12 @@ export function ReportsView({
                     <div className="flex items-end gap-1 sm:gap-1.5 h-28 w-full justify-center">
                       <div
                         title={`${t.reports.outLegend}: ${formatAmount(m.given, reportCurrency, lang, hideAmounts, catalog)}`}
-                        className="w-2.5 sm:w-4 rounded-t-sm bg-red-500/80 transition-all"
+                        className="w-2.5 sm:w-4 rounded-t-sm bg-red-500 transition-all"
                         style={{ height: `${hideAmounts ? 12 : Math.max(givenHeight, m.given > 0 ? 8 : 2)}%` }}
                       />
                       <div
                         title={`${t.reports.inLegend}: ${formatAmount(m.received, reportCurrency, lang, hideAmounts, catalog)}`}
-                        className="w-2.5 sm:w-4 rounded-t-sm bg-emerald-500/85 transition-all"
+                        className="w-2.5 sm:w-4 rounded-t-sm bg-emerald-500 transition-all"
                         style={{ height: `${hideAmounts ? 12 : Math.max(receivedHeight, m.received > 0 ? 8 : 2)}%` }}
                       />
                     </div>
@@ -350,11 +350,11 @@ export function ReportsView({
 
             <div className="flex flex-wrap items-center gap-4 text-xs text-muted-foreground">
               <span className="inline-flex items-center gap-1.5">
-                <span className="size-2.5 rounded-xs bg-red-500/80 inline-block" />
+                <span className="size-2.5 rounded-xs bg-red-500 inline-block" />
                 {t.reports.outLegend}
               </span>
               <span className="inline-flex items-center gap-1.5">
-                <span className="size-2.5 rounded-xs bg-emerald-500/85 inline-block" />
+                <span className="size-2.5 rounded-xs bg-emerald-500 inline-block" />
                 {t.reports.inLegend}
               </span>
             </div>
@@ -603,8 +603,8 @@ export function ReportsView({
                         <div
                           className={`size-9 rounded-full flex items-center justify-center shrink-0 ${
                             isGiven
-                              ? 'bg-red-500/10 text-red-600 dark:text-red-400'
-                              : 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400'
+                              ? 'bg-red-500/15 text-red-600 dark:text-red-400'
+                              : 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400'
                           }`}
                         >
                           {isGiven ? (

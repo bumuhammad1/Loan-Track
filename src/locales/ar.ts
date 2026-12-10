@@ -55,15 +55,24 @@ export interface LocaleMessages {
     backupSectionTitle: string;
     reportsAndSettings: string;
     offsetAccounts: string;
-    enterFullscreen: string;
-    exitFullscreen: string;
-    fullscreenError: string;
     signOut: string;
     offlineTitle: string;
     offlineDesc: string;
     retryConnection: string;
     useLocalInstead: string;
     checkingConnection: string;
+    colorThemeTitle: string;
+    colorThemeDesc: string;
+    colorThemeQuickLabel: string;
+    colorThemeNames: {
+      cobalt: string;
+      emerald: string;
+      teal: string;
+      violet: string;
+      amber: string;
+      rose: string;
+      mono: string;
+    };
   };
 
   auth: {
@@ -553,9 +562,6 @@ export const arMessages: LocaleMessages = {
     backupSectionTitle: 'النسخ الاحتياطي والتصدير',
     reportsAndSettings: 'التقارير والإحصائيات',
     offsetAccounts: 'مقاصة بين طرفين',
-    enterFullscreen: 'ملء الشاشة (إخفاء الشريط)',
-    exitFullscreen: 'إظهار شريط الهاتف',
-    fullscreenError: 'تعذّر تفعيل ملء الشاشة من هذا المتصفح',
     signOut: 'تسجيل الخروج',
     offlineTitle: 'لا يوجد اتصال بالشبكة',
     offlineDesc:
@@ -563,6 +569,18 @@ export const arMessages: LocaleMessages = {
     retryConnection: 'إعادة المحاولة',
     useLocalInstead: 'استخدام الوضع المحلي',
     checkingConnection: 'جارٍ التحقق من الاتصال...',
+    colorThemeTitle: 'لون وهوية التطبيق',
+    colorThemeDesc: 'اختر اللون المفضل للأزرار والخلفيات والتفاصيل في الوضعين الفاتح والداكن.',
+    colorThemeQuickLabel: 'لون التطبيق',
+    colorThemeNames: {
+      cobalt: 'أزرق ملكي',
+      emerald: 'زمردي مالي',
+      teal: 'فيروزي بحري',
+      violet: 'بنفسجي عصري',
+      amber: 'ذهبي دافئ',
+      rose: 'ياقوتي',
+      mono: 'محايد كلاسيكي',
+    },
   },
 
   auth: {

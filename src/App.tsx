@@ -15,6 +15,7 @@ import {
   Archive,
   ArrowLeftRight,
   BarChart3,
+  Check,
   ChevronLeft,
   ChevronRight,
   Cloud,
@@ -26,9 +27,8 @@ import {
   Info,
   Languages,
   LogOut,
-  Maximize2,
-  Minimize2,
   Moon,
+  Palette,
   Plus,
   RefreshCw,
   Scale,
@@ -72,7 +72,6 @@ import {
 } from '@/components/ui/select';
 import { Toaster } from '@/components/ui/sonner';
 import { auth, db, googleProvider, handleFirestoreError, OperationType } from './firebase';
-import { useFullscreen } from './hooks/useFullscreen';
 import { useI18n } from './locales';
 import {
   addTransaction,
@@ -146,6 +145,13 @@ import {
   toCents,
   type LedgerBackupPayload,
 } from './utils/formatters';
+import {
+  COLOR_THEMES,
+  COLOR_THEME_STORAGE_KEY,
+  getStoredColorTheme,
+  getThemeMetaColor,
+  type ColorThemeId,
+} from './utils/themes';
 import { AuthGate } from './components/AuthGate';
 import {
   OverviewSummary,
@@ -430,11 +436,12 @@ export default function App() {
     };
   }, [armBackGuard]);
 
-  // Dark / Light theme
+  // Dark / Light theme & App Color Theme
   const [darkMode, setDarkMode] = useState<boolean>(() => {
     if (typeof window === 'undefined') return false;
     return localStorage.getItem('loan-ledger-theme') === 'dark';
   });
+  const [colorTheme, setColorTheme] = useState<ColorThemeId>(() => getStoredColorTheme());
 
   useEffect(() => {
     const root = document.documentElement;
@@ -445,18 +452,13 @@ export default function App() {
       root.classList.remove('dark');
       localStorage.setItem('loan-ledger-theme', 'light');
     }
+    root.dataset.colorTheme = colorTheme;
+    localStorage.setItem(COLOR_THEME_STORAGE_KEY, colorTheme);
     const themeMeta = document.querySelector('meta[name="theme-color"]');
     if (themeMeta) {
-      themeMeta.setAttribute('content', darkMode ? '#0a0a0a' : '#ffffff');
+      themeMeta.setAttribute('content', getThemeMetaColor(colorTheme, darkMode));
     }
-  }, [darkMode]);
-
-  // Immersive Fullscreen API support (auto-enters on first mobile tap + 1-tap toggle)
-  const {
-    fullscreenSupported,
-    isFullscreen,
-    toggleFullscreen: handleToggleFullscreen,
-  } = useFullscreen(t.app.fullscreenError);
+  }, [darkMode, colorTheme]);
 
   // Network online/offline listeners
   useEffect(() => {
@@ -1383,6 +1385,8 @@ export default function App() {
         <AuthGate
           darkMode={darkMode}
           onToggleDarkMode={() => setDarkMode((prev) => !prev)}
+          colorTheme={colorTheme}
+          onChangeColorTheme={setColorTheme}
           onEnterLocalMode={handleEnterLocalMode}
         />
         <Toaster theme={darkMode ? 'dark' : 'light'} position="top-center" dir={dir} />
@@ -1400,7 +1404,7 @@ export default function App() {
       className="min-h-dvh w-full overflow-x-clip bg-background text-foreground flex flex-col"
     >
       {/* Top Bar */}
-      <header className="no-print md:sticky md:top-0 z-40 w-full border-b bg-background/95 backdrop-blur supports-backdrop-filter:bg-background/60 pt-[env(safe-area-inset-top)]">
+      <header className="no-print md:sticky md:top-0 z-40 w-full border-b bg-background/95 backdrop-blur supports-backdrop-filter:bg-background/70 pt-[env(safe-area-inset-top)]">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 h-14 flex items-center justify-between gap-2 sm:gap-3">
           <button
             type="button"
@@ -1424,7 +1428,7 @@ export default function App() {
                 }}
                 className={`h-14 border-b-2 transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                   activeTab === 'home' && !selectedPerson
-                    ? 'border-foreground text-foreground font-semibold'
+                    ? 'border-primary text-accent-foreground font-semibold'
                     : 'border-transparent text-muted-foreground hover:text-foreground'
                 }`}
               >
@@ -1438,7 +1442,7 @@ export default function App() {
                 }}
                 className={`h-14 border-b-2 transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                   activeTab === 'activity' && !selectedPerson
-                    ? 'border-foreground text-foreground font-semibold'
+                    ? 'border-primary text-accent-foreground font-semibold'
                     : 'border-transparent text-muted-foreground hover:text-foreground'
                 }`}
               >
@@ -1453,7 +1457,7 @@ export default function App() {
                 }}
                 className={`h-14 border-b-2 transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                   activeTab === 'reports' && !selectedPerson
-                    ? 'border-foreground text-foreground font-semibold'
+                    ? 'border-primary text-accent-foreground font-semibold'
                     : 'border-transparent text-muted-foreground hover:text-foreground'
                 }`}
               >
@@ -1504,22 +1508,6 @@ export default function App() {
               <span>{t.switchLangLabel}</span>
             </Button>
 
-            {fullscreenSupported && (
-              <Button
-                type="button"
-                variant={isFullscreen ? 'secondary' : 'ghost'}
-                size="icon"
-                className="size-8 sm:size-9"
-                data-fullscreen-toggle="true"
-                onClick={() => void handleToggleFullscreen()}
-                aria-pressed={isFullscreen}
-                aria-label={isFullscreen ? t.app.exitFullscreen : t.app.enterFullscreen}
-                title={isFullscreen ? t.app.exitFullscreen : t.app.enterFullscreen}
-              >
-                {isFullscreen ? <Minimize2 className="size-4" /> : <Maximize2 className="size-4" />}
-              </Button>
-            )}
-
             <Button
               type="button"
               variant="ghost"
@@ -1559,7 +1547,7 @@ export default function App() {
                         {!isLocalMode && user?.photoURL && (
                           <AvatarImage src={user.photoURL} alt={user.displayName || ''} />
                         )}
-                        <AvatarFallback className="text-xs font-semibold whitespace-nowrap bg-primary/10 text-primary">
+                        <AvatarFallback className="text-xs font-semibold whitespace-nowrap bg-accent text-accent-foreground">
                           {isLocalMode ? <HardDrive className="size-4" /> : userInitials}
                         </AvatarFallback>
                       </Avatar>
@@ -1582,6 +1570,50 @@ export default function App() {
                     </div>
                   </DropdownMenuLabel>
                 </DropdownMenuGroup>
+                <DropdownMenuSeparator />
+                <div className="px-2 py-1.5 space-y-1.5">
+                  <div className="flex items-center justify-between gap-2 text-[11px] font-medium text-muted-foreground">
+                    <span className="flex items-center gap-1.5">
+                      <Palette className="size-3.5 text-accent-foreground" />
+                      <span>{t.app.colorThemeQuickLabel}</span>
+                    </span>
+                    <span className="text-foreground font-semibold">
+                      {t.app.colorThemeNames[colorTheme]}
+                    </span>
+                  </div>
+                  <div className="flex items-center justify-between gap-1">
+                    {COLOR_THEMES.map((themeOption) => {
+                      const selected = colorTheme === themeOption.id;
+                      const swatch = darkMode ? themeOption.swatchDark : themeOption.swatchLight;
+                      return (
+                        <button
+                          key={themeOption.id}
+                          type="button"
+                          onClick={() => setColorTheme(themeOption.id)}
+                          aria-label={t.app.colorThemeNames[themeOption.id]}
+                          title={t.app.colorThemeNames[themeOption.id]}
+                          aria-pressed={selected}
+                          className={`size-7 rounded-full flex items-center justify-center transition-transform cursor-pointer border border-black/15 dark:border-white/20 shadow-xs ${
+                            selected
+                              ? 'ring-2 ring-primary ring-offset-2 ring-offset-popover scale-110'
+                              : 'hover:scale-110 opacity-90 hover:opacity-100'
+                          }`}
+                          style={{ backgroundColor: swatch }}
+                        >
+                          {selected && (
+                            <Check
+                              className={`size-3 stroke-[3] ${
+                                (darkMode ? themeOption.darkInkOnDark : themeOption.darkInkOnLight)
+                                  ? 'text-neutral-950'
+                                  : 'text-white'
+                              }`}
+                            />
+                          )}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
                 <DropdownMenuSeparator />
                 {isLocalMode ? (
                   <>
@@ -1612,19 +1644,6 @@ export default function App() {
                       <Info className="size-4" />
                       <span>{t.app.aboutApp}</span>
                     </DropdownMenuItem>
-                    {fullscreenSupported && (
-                      <DropdownMenuItem
-                        data-fullscreen-toggle="true"
-                        onClick={() => void handleToggleFullscreen()}
-                      >
-                        {isFullscreen ? (
-                          <Minimize2 className="size-4" />
-                        ) : (
-                          <Maximize2 className="size-4" />
-                        )}
-                        <span>{isFullscreen ? t.app.exitFullscreen : t.app.enterFullscreen}</span>
-                      </DropdownMenuItem>
-                    )}
                     <DropdownMenuSeparator />
                     <DropdownMenuItem onClick={handleLeaveLocalMode}>
                       <LogOut className="size-4" />
@@ -1660,19 +1679,6 @@ export default function App() {
                       <Info className="size-4" />
                       <span>{t.app.aboutApp}</span>
                     </DropdownMenuItem>
-                    {fullscreenSupported && (
-                      <DropdownMenuItem
-                        data-fullscreen-toggle="true"
-                        onClick={() => void handleToggleFullscreen()}
-                      >
-                        {isFullscreen ? (
-                          <Minimize2 className="size-4" />
-                        ) : (
-                          <Maximize2 className="size-4" />
-                        )}
-                        <span>{isFullscreen ? t.app.exitFullscreen : t.app.enterFullscreen}</span>
-                      </DropdownMenuItem>
-                    )}
                     <DropdownMenuSeparator />
                     <DropdownMenuItem variant="destructive" onClick={() => void signOut(auth)}>
                       <LogOut className="size-4" />
@@ -1959,7 +1965,7 @@ export default function App() {
                             onClick={() => setFilter(tab.id)}
                             className={`whitespace-nowrap shrink-0 h-8 px-3 rounded-md text-xs font-medium transition-colors cursor-pointer ${
                               activeFilter === tab.id
-                                ? 'bg-background text-foreground shadow-xs font-semibold'
+                                ? 'bg-primary text-primary-foreground shadow-xs font-semibold'
                                 : 'text-muted-foreground hover:text-foreground'
                             }`}
                           >
@@ -2067,9 +2073,9 @@ export default function App() {
                           : t.directory.cardSettled;
 
                       const avatarTint = isOwedToMe
-                        ? 'bg-emerald-500/12 text-emerald-700 dark:text-emerald-300'
+                        ? 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400'
                         : isIOwe
-                          ? 'bg-red-500/12 text-red-700 dark:text-red-300'
+                          ? 'bg-red-500/15 text-red-600 dark:text-red-400'
                           : 'bg-muted text-muted-foreground';
 
                       return (
@@ -2078,7 +2084,7 @@ export default function App() {
                           type="button"
                           aria-label={t.directory.openDetailsAria(person.name)}
                           onClick={() => setSelectedPersonId(person.id)}
-                          className="text-start rounded-xl border bg-card text-card-foreground shadow-xs hover:border-foreground/30 hover:bg-muted/30 active:scale-[0.99] transition-all cursor-pointer p-3.5 sm:p-4 flex items-center justify-between gap-3 min-w-0"
+                          className="text-start rounded-xl border bg-card text-card-foreground shadow-xs hover:border-primary/40 hover:bg-primary/[0.025] active:scale-[0.99] transition-all cursor-pointer p-3.5 sm:p-4 flex items-center justify-between gap-3 min-w-0"
                         >
                           <div className="flex items-center gap-3 min-w-0">
                             <Avatar className="size-9 shrink-0">
@@ -2131,7 +2137,7 @@ export default function App() {
             }}
             className={`flex flex-col items-center justify-center gap-0.5 h-11 rounded-lg transition-colors cursor-pointer ${
               activeTab === 'home' && !selectedPerson
-                ? 'text-foreground font-semibold'
+                ? 'text-accent-foreground font-semibold'
                 : 'text-muted-foreground'
             }`}
           >
@@ -2159,7 +2165,7 @@ export default function App() {
             }}
             className={`flex flex-col items-center justify-center gap-0.5 h-11 rounded-lg transition-colors cursor-pointer ${
               activeTab === 'activity' && !selectedPerson
-                ? 'text-foreground font-semibold'
+                ? 'text-accent-foreground font-semibold'
                 : 'text-muted-foreground'
             }`}
           >
@@ -2178,7 +2184,7 @@ export default function App() {
             }}
             className={`flex flex-col items-center justify-center gap-0.5 h-11 rounded-lg transition-colors cursor-pointer ${
               activeTab === 'reports' && !selectedPerson
-                ? 'text-foreground font-semibold'
+                ? 'text-accent-foreground font-semibold'
                 : 'text-muted-foreground'
             }`}
           >
@@ -2277,6 +2283,9 @@ export default function App() {
         userEmail={user?.email || ''}
         userPhotoUrl={user?.photoURL || ''}
         isLocalMode={isLocalMode}
+        darkMode={darkMode}
+        colorTheme={colorTheme}
+        onChangeColorTheme={setColorTheme}
         defaultCurrency={defaultCurrency}
         catalog={currencyCatalog}
         customCurrencies={customCurrencies}
@@ -2286,9 +2295,6 @@ export default function App() {
         onCreateCustomCurrency={handleCreateCustomCurrency}
         onImportJsonBackup={handleImportJsonBackup}
         onConnectGoogle={handleConnectGoogle}
-        fullscreenSupported={fullscreenSupported}
-        isFullscreen={isFullscreen}
-        onToggleFullscreen={() => void handleToggleFullscreen()}
         onSignOutOrLeave={() => {
           if (isLocalMode) {
             handleLeaveLocalMode();

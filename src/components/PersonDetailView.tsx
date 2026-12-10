@@ -696,8 +696,8 @@ export function PersonDetailView({
                           <div
                             className={`size-9 rounded-xl flex items-center justify-center shrink-0 mt-0.5 ${
                               isGiven
-                                ? 'bg-red-500/10 text-red-600 dark:text-red-400'
-                                : 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400'
+                                ? 'bg-red-500/15 text-red-600 dark:text-red-400'
+                                : 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400'
                             }`}
                           >
                             {isGiven ? (
@@ -825,8 +825,8 @@ export function PersonDetailView({
                               <div
                                 className={`size-8 rounded-full flex items-center justify-center shrink-0 mt-0.5 ${
                                   isGiven
-                                    ? 'bg-red-500/10 text-red-600 dark:text-red-400'
-                                    : 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400'
+                                    ? 'bg-red-500/15 text-red-600 dark:text-red-400'
+                                    : 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400'
                                 }`}
                               >
                                 {isGiven ? (
