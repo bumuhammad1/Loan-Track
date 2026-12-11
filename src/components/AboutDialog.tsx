@@ -1,3 +1,4 @@
+import { Info, ShieldCheck } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import {
   Dialog,
@@ -12,14 +13,15 @@ import { useI18n } from '../locales';
 interface AboutDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  onOpenPrivacy?: () => void;
 }
 
-export function AboutDialog({ open, onOpenChange }: AboutDialogProps) {
+export function AboutDialog({ open, onOpenChange, onOpenPrivacy }: AboutDialogProps) {
   const { t, dir } = useI18n();
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent dir={dir} className="w-[calc(100%-2rem)] sm:max-w-lg">
+      <DialogContent dir={dir} className="w-[calc(100%-2rem)] sm:max-w-lg max-h-[90dvh] overflow-y-auto">
         <DialogHeader className="space-y-1.5 text-start">
           <p className="text-xs font-medium text-muted-foreground">{t.auth.tagline}</p>
           <DialogTitle className="text-xl font-bold leading-snug">
@@ -48,7 +50,34 @@ export function AboutDialog({ open, onOpenChange }: AboutDialogProps) {
           ))}
         </div>
 
-        <DialogFooter>
+        <div className="rounded-lg border border-primary/25 bg-accent/40 p-3 space-y-1 text-start">
+          <p className="text-xs font-semibold text-accent-foreground flex items-center gap-1.5">
+            <Info className="size-3.5 shrink-0" />
+            <span>{t.legal.nonLendingBadge}</span>
+          </p>
+          <p className="text-[11px] text-muted-foreground leading-relaxed">
+            {t.legal.nonLendingDesc}
+          </p>
+        </div>
+
+        <DialogFooter className="flex-col-reverse sm:flex-row items-stretch sm:items-center justify-between gap-2">
+          {onOpenPrivacy ? (
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              onClick={() => {
+                onOpenChange(false);
+                onOpenPrivacy();
+              }}
+              className="h-10 text-xs justify-center sm:justify-start"
+            >
+              <ShieldCheck className="size-3.5" />
+              <span>{t.legal.privacyPolicyBtn}</span>
+            </Button>
+          ) : (
+            <span />
+          )}
           <Button
             type="button"
             variant="outline"

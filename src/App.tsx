@@ -1,5 +1,12 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { onAuthStateChanged, signInWithPopup, signOut, type User } from 'firebase/auth';
+import {
+  getRedirectResult,
+  onAuthStateChanged,
+  signInWithPopup,
+  signInWithRedirect,
+  signOut,
+  type User,
+} from 'firebase/auth';
 import {
   collection,
   doc,
@@ -81,6 +88,7 @@ import {
   createPerson,
   deletePersonAndTransactions,
   deleteTransaction,
+  deleteUserAccountAndAllData,
   emptyTrash,
   ensureUserProfile,
   importBackupToCloud,
@@ -166,6 +174,7 @@ import { ReportsView } from './components/ReportsView';
 import { ActivityTrashView } from './components/ActivityTrashView';
 import { AccountModal } from './components/AccountModal';
 import { AboutDialog } from './components/AboutDialog';
+import { LegalDialog, StandaloneLegalPage } from './components/LegalDialog';
 import { OfflineIndicator, PWAInstallButton } from './components/PWAInstallButton';
 
 type ActiveTab = 'home' | 'activity' | 'reports';
@@ -243,9 +252,35 @@ export default function App() {
   const [offsetModalOpen, setOffsetModalOpen] = useState(false);
   const [offsetInitialPersonId, setOffsetInitialPersonId] = useState<string | null>(null);
   const [aboutOpen, setAboutOpen] = useState(false);
+  const [privacyOpen, setPrivacyOpen] = useState(false);
   const [accountModalOpen, setAccountModalOpen] = useState(false);
   const [archiveSettledDialogOpen, setArchiveSettledDialogOpen] = useState(false);
   const [archivingSettled, setArchivingSettled] = useState(false);
+  const [legalPage, setLegalPage] = useState<'privacy' | 'delete-account' | null>(() => {
+    if (typeof window === 'undefined') return null;
+    const params = new URLSearchParams(window.location.search);
+    const page = params.get('page');
+    const hash = window.location.hash.replace(/^#\/?/, '').toLowerCase();
+    if (page === 'privacy' || hash === 'privacy') return 'privacy';
+    if (page === 'delete-account' || hash === 'delete-account') return 'delete-account';
+    return null;
+  });
+
+  const navigateLegalPage = useCallback((nextPage: 'privacy' | 'delete-account' | null) => {
+    setLegalPage(nextPage);
+    if (typeof window === 'undefined') return;
+    const url = new URL(window.location.href);
+    if (nextPage) {
+      url.searchParams.set('page', nextPage);
+      url.hash = '';
+    } else {
+      url.searchParams.delete('page');
+      if (url.hash === '#privacy' || url.hash === '#delete-account') {
+        url.hash = '';
+      }
+    }
+    window.history.replaceState(window.history.state, '', url.toString());
+  }, []);
 
   // Hardware back navigation handler for mobile browsers & installed PWA:
   // 1) Close open modal -> 2) Return to Home -> 3) On Home: warn once, exit natively on next press
@@ -259,6 +294,7 @@ export default function App() {
     offsetModalOpen,
     accountModalOpen,
     aboutOpen,
+    privacyOpen,
     archiveSettledDialogOpen,
     lang,
   });
@@ -270,6 +306,7 @@ export default function App() {
     offsetModalOpen,
     accountModalOpen,
     aboutOpen,
+    privacyOpen,
     archiveSettledDialogOpen,
     lang,
   };
@@ -316,6 +353,7 @@ export default function App() {
       offsetModalOpen ||
       accountModalOpen ||
       aboutOpen ||
+      privacyOpen ||
       archiveSettledDialogOpen
     ) {
       lastBackPressRef.current = 0;
@@ -329,6 +367,7 @@ export default function App() {
     offsetModalOpen,
     accountModalOpen,
     aboutOpen,
+    privacyOpen,
     archiveSettledDialogOpen,
     armBackGuard,
   ]);
@@ -387,6 +426,12 @@ export default function App() {
       }
       if (state.aboutOpen) {
         setAboutOpen(false);
+        lastBackPressRef.current = 0;
+        armBackGuard(false);
+        return;
+      }
+      if (state.privacyOpen) {
+        setPrivacyOpen(false);
         lastBackPressRef.current = 0;
         armBackGuard(false);
         return;
@@ -482,8 +527,11 @@ export default function App() {
     userRef.current = user;
   }, [user]);
 
-  // Firebase Auth listener
+  // Firebase Auth listener + TWA redirect completion check
   useEffect(() => {
+    void getRedirectResult(auth).catch(() => {
+      // Redirect cancellation or errors are surfaced via AuthGate when user initiates sign-in
+    });
     const unsub = onAuthStateChanged(auth, (firebaseUser) => {
       userRef.current = firebaseUser;
       setUser(firebaseUser);
@@ -1000,10 +1048,43 @@ export default function App() {
   const handleConnectGoogle = async () => {
     try {
       await signInWithPopup(auth, googleProvider);
-    } catch {
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : '';
+      const isTopLevelWindow = typeof window !== 'undefined' && window.self === window.top;
+      if (
+        isTopLevelWindow &&
+        (msg.includes('popup-blocked') || msg.includes('operation-not-supported-in-this-environment'))
+      ) {
+        try {
+          await signInWithRedirect(auth, googleProvider);
+          return;
+        } catch {
+          toast.error(t.auth.errGeneric);
+          return;
+        }
+      }
       toast.error(t.auth.errGeneric);
     }
   };
+
+  const handleClearLocalData = useCallback(() => {
+    commitLocalState(clearLocalStore());
+    setSelectedPersonId(null);
+    setActiveTab('home');
+    toast.success(t.legal.clearLocalSuccess);
+  }, [commitLocalState, t.legal.clearLocalSuccess]);
+
+  const handleDeleteCloudAccount = useCallback(async () => {
+    const currentUser = userRef.current;
+    if (!currentUser) return;
+    await deleteUserAccountAndAllData(currentUser);
+    commitLocalState(clearLocalStore());
+    localStorage.removeItem('loan-ledger-mode');
+    setLocalModeActive(false);
+    setSelectedPersonId(null);
+    setActiveTab('home');
+    toast.success(t.legal.deleteCloudSuccess);
+  }, [commitLocalState, t.legal.deleteCloudSuccess]);
 
   const handleRetryCloudConnection = async () => {
     if (!uid) return;
@@ -1379,6 +1460,25 @@ export default function App() {
     );
   }
 
+  if (legalPage) {
+    return (
+      <>
+        <StandaloneLegalPage
+          mode={legalPage}
+          user={user}
+          darkMode={darkMode}
+          onToggleDarkMode={() => setDarkMode((prev) => !prev)}
+          onBackToApp={() => navigateLegalPage(null)}
+          onSwitchMode={(next) => navigateLegalPage(next)}
+          onConnectGoogle={handleConnectGoogle}
+          onDeleteCloudAccount={handleDeleteCloudAccount}
+          onClearLocalData={handleClearLocalData}
+        />
+        <Toaster theme={darkMode ? 'dark' : 'light'} position="top-center" dir={dir} />
+      </>
+    );
+  }
+
   if (storageMode === 'none') {
     return (
       <>
@@ -1388,6 +1488,7 @@ export default function App() {
           colorTheme={colorTheme}
           onChangeColorTheme={setColorTheme}
           onEnterLocalMode={handleEnterLocalMode}
+          onOpenLegalPage={(page) => navigateLegalPage(page)}
         />
         <Toaster theme={darkMode ? 'dark' : 'light'} position="top-center" dir={dir} />
       </>
@@ -2302,9 +2403,27 @@ export default function App() {
             void signOut(auth);
           }
         }}
+        onOpenPrivacy={() => setPrivacyOpen(true)}
+        onDeleteAccountOrLocal={async () => {
+          if (isLocalMode) {
+            handleClearLocalData();
+            handleLeaveLocalMode();
+          } else {
+            await handleDeleteCloudAccount();
+          }
+        }}
       />
 
-      <AboutDialog open={aboutOpen} onOpenChange={setAboutOpen} />
+      <AboutDialog
+        open={aboutOpen}
+        onOpenChange={setAboutOpen}
+        onOpenPrivacy={() => setPrivacyOpen(true)}
+      />
+      <LegalDialog
+        open={privacyOpen}
+        onOpenChange={setPrivacyOpen}
+        onOpenDeletePage={() => navigateLegalPage('delete-account')}
+      />
       <OfflineIndicator isLocalMode={isLocalMode} />
       <Toaster theme={darkMode ? 'dark' : 'light'} position="top-center" dir={dir} />
     </div>

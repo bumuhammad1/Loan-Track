@@ -24,11 +24,15 @@ export default defineConfig(() => {
           name: 'Loan Ledger | دفتر القروض',
           short_name: 'دفتر القروض',
           description:
-            'Personal loans and debts ledger with independent currency cards, privacy masking, JSON backups, and cloud sync.',
+            'Personal debt and loan bookkeeping ledger with independent currency cards, privacy masking, JSON backups, and optional cloud sync. Record-keeping tool only; does not offer financial loans.',
+          lang: 'ar',
+          dir: 'rtl',
           theme_color: '#0f172a',
           background_color: '#ffffff',
-          display: 'fullscreen',
-          display_override: ['fullscreen', 'standalone'],
+          display: 'standalone',
+          display_override: ['standalone', 'minimal-ui'],
+          categories: ['finance', 'productivity'],
+          prefer_related_applications: false,
           start_url: base,
           scope: base,
           icons: [
@@ -55,6 +59,8 @@ export default defineConfig(() => {
         workbox: {
           maximumFileSizeToCacheInBytes: 4 * 1024 * 1024,
           globPatterns: ['**/*.{js,css,html,ico,png,svg,woff,woff2}'],
+          navigateFallback: 'index.html',
+          navigateFallbackDenylist: [/\/\.well-known\//, /\/__\//],
           runtimeCaching: [
             {
               urlPattern: /^https:\/\/fonts\.googleapis\.com\/.*/i,

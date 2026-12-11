@@ -199,7 +199,7 @@ service cloud.firestore {
         && incoming().createdAt == existing().createdAt
         && incoming().updatedAt == request.time
         && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'defaultCurrency', 'updatedAt']);
-      allow delete: if false;
+      allow delete: if isValidId(userId) && isOwner(userId);
 
       match /customCurrencies/{currencyId} {
         allow get: if isValidId(userId) && isValidId(currencyId) && isOwner(userId);

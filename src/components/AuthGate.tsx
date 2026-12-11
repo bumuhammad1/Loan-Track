@@ -1,6 +1,16 @@
 import { useState } from 'react';
-import { signInWithPopup } from 'firebase/auth';
-import { Check, HardDrive, Info, Languages, Lock, Moon, Palette, Sun } from 'lucide-react';
+import { signInWithPopup, signInWithRedirect } from 'firebase/auth';
+import {
+  Check,
+  HardDrive,
+  Info,
+  Languages,
+  Lock,
+  Moon,
+  Palette,
+  ShieldCheck,
+  Sun,
+} from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import {
   DropdownMenu,
@@ -13,6 +23,7 @@ import { auth, googleProvider } from '../firebase';
 import { useI18n } from '../locales';
 import { COLOR_THEMES, type ColorThemeId } from '../utils/themes';
 import { AboutDialog } from './AboutDialog';
+import { LegalDialog } from './LegalDialog';
 import { PWAInstallButton } from './PWAInstallButton';
 
 interface AuthGateProps {
@@ -21,6 +32,7 @@ interface AuthGateProps {
   colorTheme: ColorThemeId;
   onChangeColorTheme: (theme: ColorThemeId) => void;
   onEnterLocalMode: () => void;
+  onOpenLegalPage?: (page: 'privacy' | 'delete-account') => void;
 }
 
 function BrandMark({ className }: { className?: string }) {
@@ -74,11 +86,13 @@ export function AuthGate({
   colorTheme,
   onChangeColorTheme,
   onEnterLocalMode,
+  onOpenLegalPage,
 }: AuthGateProps) {
   const { t, dir, toggleLang } = useI18n();
   const [loading, setLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [aboutOpen, setAboutOpen] = useState(false);
+  const [privacyOpen, setPrivacyOpen] = useState(false);
 
   const handleGoogleSignIn = async () => {
     setLoading(true);
@@ -87,6 +101,19 @@ export function AuthGate({
       await signInWithPopup(auth, googleProvider);
     } catch (err) {
       const msg = err instanceof Error ? err.message : '';
+      const isTopLevelWindow = typeof window !== 'undefined' && window.self === window.top;
+      if (
+        isTopLevelWindow &&
+        (msg.includes('popup-blocked') || msg.includes('operation-not-supported-in-this-environment'))
+      ) {
+        try {
+          await signInWithRedirect(auth, googleProvider);
+          return;
+        } catch {
+          setErrorMsg(t.auth.errGeneric);
+          return;
+        }
+      }
       if (msg.includes('popup-closed-by-user')) {
         setErrorMsg(t.auth.errPopupClosed);
       } else if (msg.includes('popup-blocked')) {
@@ -253,19 +280,39 @@ export function AuthGate({
               <span>{t.auth.noDataNotice}</span>
             </p>
 
-            <button
-              type="button"
-              onClick={() => setAboutOpen(true)}
-              className="inline-flex items-center gap-1.5 text-xs font-medium text-muted-foreground hover:text-foreground underline-offset-4 hover:underline transition-colors cursor-pointer"
-            >
-              <Info className="size-3.5 shrink-0" />
-              <span>{t.auth.aboutLink}</span>
-            </button>
+            <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-2">
+              <button
+                type="button"
+                onClick={() => setAboutOpen(true)}
+                className="inline-flex items-center gap-1.5 text-xs font-medium text-muted-foreground hover:text-foreground underline-offset-4 hover:underline transition-colors cursor-pointer"
+              >
+                <Info className="size-3.5 shrink-0" />
+                <span>{t.auth.aboutLink}</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setPrivacyOpen(true)}
+                className="inline-flex items-center gap-1.5 text-xs font-medium text-muted-foreground hover:text-foreground underline-offset-4 hover:underline transition-colors cursor-pointer"
+              >
+                <ShieldCheck className="size-3.5 shrink-0" />
+                <span>{t.legal.privacyPolicyBtn}</span>
+              </button>
+            </div>
           </div>
         </div>
       </main>
 
-      <AboutDialog open={aboutOpen} onOpenChange={setAboutOpen} />
+      <AboutDialog
+        open={aboutOpen}
+        onOpenChange={setAboutOpen}
+        onOpenPrivacy={() => setPrivacyOpen(true)}
+      />
+      <LegalDialog
+        open={privacyOpen}
+        onOpenChange={setPrivacyOpen}
+        onOpenDeletePage={onOpenLegalPage ? () => onOpenLegalPage('delete-account') : undefined}
+      />
     </div>
   );
 }

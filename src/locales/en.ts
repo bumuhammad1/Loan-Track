@@ -590,4 +590,54 @@ export const enMessages: LocaleMessages = {
     closeBtn: 'Close',
     cancelBtn: 'Cancel',
   },
+
+  legal: {
+    privacyPolicyBtn: 'Privacy Policy & Data Deletion',
+    privacyTitle: 'Privacy Policy & Data Protection',
+    privacySubtitle: 'Loan Ledger (دفتر القروض) — Personal Bookkeeping Utility',
+    nonLendingBadge: 'Financial Disclaimer (Personal Record-Keeping Only)',
+    nonLendingDesc:
+      'Loan Ledger is strictly a personal bookkeeping and debt-tracking notebook. It does not offer, issue, broker, or facilitate financial loans, credit lines, interest rates, or money transfers.',
+    sec1Title: '1. Data We Collect & How It Is Used',
+    sec1Body:
+      'When you choose Google Cloud Sync, we use your Google name, email address, and profile photo via Firebase Authentication solely to authenticate you and isolate your private ledger. Contacts, amounts, and notes you enter are stored privately in your Cloud Firestore space. In Local Mode, all records stay exclusively in your browser/device storage and are never uploaded.',
+    sec2Title: '2. Data Isolation, Zero Ads & No Third-Party Sharing',
+    sec2Body:
+      'This app contains zero ads, zero ad-tracking SDKs, and never sells or shares your data with third parties. Strict database security rules ensure only your authenticated account can access your records. WhatsApp or phone call links open only when you explicitly tap them.',
+    sec3Title: '3. Backups & Data Portability',
+    sec3Body:
+      'You can export a complete JSON backup or CSV spreadsheet of your records anytime from Account & Backups.',
+    sec4Title: '4. Data Retention & Permanent Account Deletion',
+    sec4Body:
+      'Your records remain stored only for as long as you choose to use the app. You can permanently and immediately delete your account and all cloud or local data at any time from Account Settings or the dedicated Account Deletion page.',
+    sec5Title: '5. Contact & Support',
+    sec5Body:
+      'For privacy questions or support, please reach out via the developer contact details listed on the official Google Play Store app page.',
+    backToAppBtn: 'Back to App',
+    dangerZoneTitle: 'Account & Data Deletion',
+    dangerZoneDesc:
+      'You can permanently erase all of your records anytime. Export a JSON backup first if you wish to keep a copy, as permanent deletion cannot be undone.',
+    deleteCloudAccountBtn: 'Permanently Delete Account & Cloud Data',
+    deleteCloudConfirmTitle: 'Permanently Delete Your Account?',
+    deleteCloudConfirmDesc:
+      'This will permanently erase your account, profile, all person cards, financial entries, trash items, and activity logs from the cloud. Google may ask you to confirm sign-in before completing deletion.',
+    deleteCloudConfirmBtn: 'Yes, Delete Account & Data',
+    deletingCloudBtn: 'Deleting account & data...',
+    deleteCloudSuccess: 'Your account and all cloud data have been permanently deleted',
+    deleteCloudError: 'Could not delete account. Please sign in again and retry.',
+    clearLocalDataBtn: 'Erase All Local Device Data',
+    clearLocalConfirmTitle: 'Erase All Local Data?',
+    clearLocalConfirmDesc:
+      'This will permanently remove all person cards, entries, and custom currencies stored locally on this device/browser.',
+    clearLocalConfirmBtn: 'Erase Local Data',
+    clearLocalSuccess: 'All local device data has been erased',
+    deletePageTitle: 'Account & Data Deletion Request',
+    deletePageDesc:
+      'Use this page to permanently delete your Loan Ledger cloud account and all associated data, or clear your local device storage.',
+    deletePageSignInPrompt: 'Sign in with the Google account you want to delete to proceed immediately:',
+    deletePageSignedInAs: (email) => `Currently signed in as: ${email}`,
+    deletePageScopeNote:
+      'Permanent deletion removes: Authentication account, profile, all person cards, financial entries, custom currencies, trash items, and activity logs.',
+    openDeletePageBtn: 'Account & Data Deletion Page',
+  },
 };

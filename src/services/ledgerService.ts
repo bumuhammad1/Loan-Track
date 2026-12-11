@@ -13,8 +13,8 @@ import {
   writeBatch,
   type WriteBatch,
 } from 'firebase/firestore';
-import type { User } from 'firebase/auth';
-import { db, handleFirestoreError, OperationType } from '../firebase';
+import { deleteUser, reauthenticateWithPopup, type User } from 'firebase/auth';
+import { db, googleProvider, handleFirestoreError, OperationType } from '../firebase';
 import {
   BLUEPRINT_LIMITS,
   DEFAULT_CURRENCY,
@@ -1619,5 +1619,75 @@ export async function migrateLocalStoreToCloud(
     return { peopleCount: result.peopleCount, txCount: result.txCount };
   } catch (error) {
     handleFirestoreError(error, OperationType.WRITE, path);
+  }
+}
+
+async function deleteSubcollectionOwnedByUser(
+  uid: string,
+  subcollectionName: 'customCurrencies' | 'trash' | 'activityLogs' | 'people' | 'transactions',
+): Promise<void> {
+  const CHUNK_SIZE = 350;
+  while (true) {
+    const q = query(
+      collection(db, 'users', uid, subcollectionName),
+      where('ownerId', '==', uid),
+      limit(CHUNK_SIZE),
+    );
+    const snap = await getDocs(q);
+    if (snap.empty) break;
+    const batch = writeBatch(db);
+    for (const d of snap.docs) {
+      batch.delete(d.ref);
+    }
+    await batch.commit();
+    if (snap.size < CHUNK_SIZE) break;
+  }
+}
+
+export async function deleteUserAccountAndAllData(user: User): Promise<void> {
+  const uid = user.uid;
+  const path = `users/${uid}`;
+
+  // Firebase Auth requires a recent sign-in (~5 min) to delete an account.
+  // Re-authenticate proactively if stale so cancelling the popup leaves cloud records intact.
+  const lastSignInMs = user.metadata.lastSignInTime
+    ? Date.parse(user.metadata.lastSignInTime)
+    : 0;
+  if (!lastSignInMs || Number.isNaN(lastSignInMs) || Date.now() - lastSignInMs > 4 * 60 * 1000) {
+    await reauthenticateWithPopup(user, googleProvider);
+  }
+
+  try {
+    await deleteSubcollectionOwnedByUser(uid, 'customCurrencies');
+    await deleteSubcollectionOwnedByUser(uid, 'trash');
+    await deleteSubcollectionOwnedByUser(uid, 'activityLogs');
+    // Delete people BEFORE transactions so !existsAfter(.../people/{personId}) holds in rules.
+    await deleteSubcollectionOwnedByUser(uid, 'people');
+    await deleteSubcollectionOwnedByUser(uid, 'transactions');
+
+    const profileRef = doc(db, 'users', uid);
+    const profileSnap = await getDoc(profileRef);
+    if (profileSnap.exists()) {
+      const batch = writeBatch(db);
+      batch.delete(profileRef);
+      await batch.commit();
+    }
+  } catch (error) {
+    handleFirestoreError(error, OperationType.DELETE, path);
+  }
+
+  try {
+    await deleteUser(user);
+  } catch (err) {
+    const code =
+      typeof err === 'object' && err !== null && 'code' in err
+        ? String((err as { code?: unknown }).code)
+        : '';
+    if (code === 'auth/requires-recent-login') {
+      await reauthenticateWithPopup(user, googleProvider);
+      await deleteUser(user);
+      return;
+    }
+    throw err;
   }
 }

@@ -315,7 +315,10 @@ export function downloadCsvExport(
     personMap.set(p.id, p);
   }
 
-  const escapeCsv = (val: string) => `"${val.replace(/"/g, '""')}"`;
+  const escapeCsv = (val: string) => {
+    const neutralized = /^[=+\-@\t\r]/.test(val) ? `'${val}` : val;
+    return `"${neutralized.replace(/"/g, '""')}"`;
+  };
 
   const sorted = [...transactions].sort(
     (a, b) => (b.occurredAt?.toMillis?.() ?? 0) - (a.occurredAt?.toMillis?.() ?? 0),
@@ -467,10 +470,26 @@ const VALID_PAYMENT_METHODS = new Set<PaymentMethod>([
   'other',
 ]);
 
+const FORBIDDEN_BACKUP_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
+const MAX_BACKUP_BYTES = 5 * 1024 * 1024;
+const MAX_BACKUP_PEOPLE = 5000;
+const MAX_BACKUP_TRANSACTIONS = 25000;
+const MAX_BACKUP_CURRENCIES = 200;
+
 export function parseJsonBackup(rawText: string): LedgerBackupPayload {
+  if (typeof rawText !== 'string' || rawText.length === 0 || rawText.length > MAX_BACKUP_BYTES) {
+    throw new Error('Backup payload size out of bounds');
+  }
   const parsed = JSON.parse(rawText) as Partial<LedgerBackupPayload> | null;
   if (!parsed || typeof parsed !== 'object' || !Array.isArray(parsed.people) || !Array.isArray(parsed.transactions)) {
     throw new Error('Invalid backup structure');
+  }
+  if (
+    parsed.people.length > MAX_BACKUP_PEOPLE ||
+    parsed.transactions.length > MAX_BACKUP_TRANSACTIONS ||
+    (Array.isArray(parsed.customCurrencies) && parsed.customCurrencies.length > MAX_BACKUP_CURRENCIES)
+  ) {
+    throw new Error('Backup record count exceeds safe limits');
   }
 
   const cleanPeople: BackupPerson[] = [];
@@ -478,8 +497,8 @@ export function parseJsonBackup(rawText: string): LedgerBackupPayload {
   for (const rawPerson of parsed.people) {
     if (!rawPerson || typeof rawPerson !== 'object') continue;
     const name = typeof rawPerson.name === 'string' ? rawPerson.name.trim().slice(0, BLUEPRINT_LIMITS.PERSON_NAME_MAX) : '';
-    const id = typeof rawPerson.id === 'string' ? rawPerson.id.trim() : '';
-    if (!name || !id) continue;
+    const id = typeof rawPerson.id === 'string' ? rawPerson.id.trim().slice(0, 128) : '';
+    if (!name || !id || FORBIDDEN_BACKUP_KEYS.has(id)) continue;
     personIds.add(id);
     cleanPeople.push({
       id,

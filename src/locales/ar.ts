@@ -549,6 +549,45 @@ export interface LocaleMessages {
     closeBtn: string;
     cancelBtn: string;
   };
+
+  legal: {
+    privacyPolicyBtn: string;
+    privacyTitle: string;
+    privacySubtitle: string;
+    nonLendingBadge: string;
+    nonLendingDesc: string;
+    sec1Title: string;
+    sec1Body: string;
+    sec2Title: string;
+    sec2Body: string;
+    sec3Title: string;
+    sec3Body: string;
+    sec4Title: string;
+    sec4Body: string;
+    sec5Title: string;
+    sec5Body: string;
+    backToAppBtn: string;
+    dangerZoneTitle: string;
+    dangerZoneDesc: string;
+    deleteCloudAccountBtn: string;
+    deleteCloudConfirmTitle: string;
+    deleteCloudConfirmDesc: string;
+    deleteCloudConfirmBtn: string;
+    deletingCloudBtn: string;
+    deleteCloudSuccess: string;
+    deleteCloudError: string;
+    clearLocalDataBtn: string;
+    clearLocalConfirmTitle: string;
+    clearLocalConfirmDesc: string;
+    clearLocalConfirmBtn: string;
+    clearLocalSuccess: string;
+    deletePageTitle: string;
+    deletePageDesc: string;
+    deletePageSignInPrompt: string;
+    deletePageSignedInAs: (email: string) => string;
+    deletePageScopeNote: string;
+    openDeletePageBtn: string;
+  };
 }
 
 export const arMessages: LocaleMessages = {
@@ -1152,5 +1191,55 @@ export const arMessages: LocaleMessages = {
     applyBtn: 'تأكيد',
     closeBtn: 'إغلاق',
     cancelBtn: 'إلغاء',
+  },
+
+  legal: {
+    privacyPolicyBtn: 'سياسة الخصوصية وحذف البيانات',
+    privacyTitle: 'سياسة الخصوصية وحماية البيانات',
+    privacySubtitle: 'تطبيق دفتر القروض (Loan Ledger) — أداة تدوين ومحاسبة شخصية',
+    nonLendingBadge: 'إخلاء مسؤولية مالي (تطبيق تدوين شخصي فقط)',
+    nonLendingDesc:
+      'هذا التطبيق مخصص لتسجيل وتنظيم الحسابات والديون الشخصية يدوياً بين الأفراد فقط، ولا يقدّم قروضاً تمويلية أو ائتماناً أو تحويلات مالية ولا يتوسط في أي معاملات إقراض.',
+    sec1Title: '1. البيانات التي يتم جمعها واستخدامها',
+    sec1Body:
+      'عند اختيار «المزامنة السحابية عبر Google»، نستخدم اسمك وبريدك الإلكتروني وصورة الحساب من Google Firebase Authentication لإنشاء مساحتك الخاصة ومزامنة سجلاتك. أما الأسماء والأرقام والملاحظات التي تدخلها داخل البطاقات فتُحفظ في قاعدة بياناتك الخاصة فقط. وفي «الوضع المحلي»، تبقى جميع بياناتك داخل ذاكرة هذا الجهاز ولا تُرفع إلى أي خادم.',
+    sec2Title: '2. الخصوصية والعزل وعدم مشاركة البيانات',
+    sec2Body:
+      'لا يحتوي التطبيق على أي إعلانات، ولا أدوات تتبع إعلانية، ولا يبيع أو يشارك بياناتك مع أي جهة خارجية. جميع السجلات السحابية محمية بقواعد أمان صارمة تمنع أي مستخدم آخر من الوصول إليها. أزرار الاتصال أو واتساب لا تعمل إلا عند ضغطك عليها يدوياً لإرسال تذكير.',
+    sec3Title: '3. النسخ الاحتياطي وتصدير البيانات',
+    sec3Body:
+      'يمكنك في أي وقت تصدير جميع بياناتك بصيغة JSON كاملة أو CSV من «الحساب والنسخ الاحتياطي» والاحتفاظ بها أو استعادتها متى شئت.',
+    sec4Title: '4. الاحتفاظ بالبيانات وحذف الحساب نهائياً',
+    sec4Body:
+      'تبقى بياناتك محفوظة طالما رغبت في استخدام الخدمة. يمكنك في أي وقت حذف حسابك وجميع بياناتك السحابية (أو مسح بيانات الوضع المحلي) نهائياً وفورياً من داخل التطبيق عبر إعدادات الحساب أو من صفحة حذف الحساب المباشرة.',
+    sec5Title: '5. التواصل والتحديثات',
+    sec5Body:
+      'لأي استفسار يتعلق بالخصوصية أو طلب دعم، يمكنك التواصل عبر معلومات المطوّر المدرجة في صفحة التطبيق الرسمية على متجر Google Play.',
+    backToAppBtn: 'العودة إلى التطبيق',
+    dangerZoneTitle: 'حذف الحساب والبيانات',
+    dangerZoneDesc:
+      'يمكنك إزالة جميع سجلاتك نهائياً في أي وقت. يُفضّل تنزيل نسخة احتياطية JSON قبل المتابعة لأن الحذف النهائي لا يمكن التراجع عنه.',
+    deleteCloudAccountBtn: 'حذف الحساب وجميع البيانات السحابية نهائياً',
+    deleteCloudConfirmTitle: 'تأكيد حذف الحساب السحابي نهائياً؟',
+    deleteCloudConfirmDesc:
+      'سيتم حذف حسابك وجميع بطاقات الأشخاص والعمليات والمحذوفات وسجل الأنشطة من السحابة بشكل نهائي ولا يمكن استعادتها. قد يُطلب منك تأكيد الدخول بحساب Google لإتمام الحذف الآمن.',
+    deleteCloudConfirmBtn: 'نعم، احذف الحساب والبيانات',
+    deletingCloudBtn: 'جارٍ حذف الحساب والبيانات...',
+    deleteCloudSuccess: 'تم حذف الحساب وجميع البيانات السحابية بنجاح',
+    deleteCloudError: 'تعذّر إتمام حذف الحساب. يُرجى إعادة تسجيل الدخول والمحاولة مجدداً.',
+    clearLocalDataBtn: 'مسح جميع البيانات المحلية على هذا الجهاز',
+    clearLocalConfirmTitle: 'مسح جميع البيانات المحلية؟',
+    clearLocalConfirmDesc:
+      'سيتم حذف جميع الأشخاص والعمليات والعملات المخصصة المحفوظة محلياً على هذا المتصفح/الجهاز نهائياً.',
+    clearLocalConfirmBtn: 'مسح البيانات المحلية',
+    clearLocalSuccess: 'تم مسح جميع البيانات المحلية بنجاح',
+    deletePageTitle: 'طلب حذف الحساب والبيانات',
+    deletePageDesc:
+      'تتيح لك هذه الصفحة حذف حسابك في دفتر القروض وجميع البيانات السحابية أو المحلية المرتبطة به فوراً وبشكل كامل.',
+    deletePageSignInPrompt: 'سجّل الدخول بحساب Google المراد حذفه للمتابعة فوراً من هنا:',
+    deletePageSignedInAs: (email) => `مسجّل الدخول حالياً بالحساب: ${email}`,
+    deletePageScopeNote:
+      'يشمل الحذف النهائي: حساب المصادقة، الملف الشخصي، بطاقات الأشخاص، جميع العمليات المالية، العملات المخصصة، سلة المحذوفات، وسجل الأنشطة.',
+    openDeletePageBtn: 'صفحة حذف الحساب والبيانات',
   },
 };

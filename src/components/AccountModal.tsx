@@ -9,6 +9,8 @@ import {
   HardDrive,
   LogOut,
   Palette,
+  ShieldCheck,
+  Trash2,
   Upload,
 } from 'lucide-react';
 import {
@@ -73,6 +75,8 @@ interface AccountModalProps {
   onImportJsonBackup: (payload: LedgerBackupPayload) => Promise<{ peopleCount: number; txCount: number }>;
   onConnectGoogle: () => void;
   onSignOutOrLeave: () => void;
+  onOpenPrivacy: () => void;
+  onDeleteAccountOrLocal: () => Promise<void>;
 }
 
 export function AccountModal({
@@ -95,10 +99,14 @@ export function AccountModal({
   onImportJsonBackup,
   onConnectGoogle,
   onSignOutOrLeave,
+  onOpenPrivacy,
+  onDeleteAccountOrLocal,
 }: AccountModalProps) {
   const { t, lang, dir } = useI18n();
   const [pendingBackup, setPendingBackup] = useState<LedgerBackupPayload | null>(null);
   const [importingBackup, setImportingBackup] = useState(false);
+  const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
+  const [deletingAccount, setDeletingAccount] = useState(false);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
   const initials = getNameInitials(userName || userEmail || 'U', 'U');
@@ -107,6 +115,20 @@ export function AccountModal({
     const file = e.target.files?.[0];
     e.target.value = '';
     if (!file) return;
+
+    const MAX_BACKUP_BYTES = 5 * 1024 * 1024; // 5 MB
+    const lowerName = file.name.toLowerCase();
+    const allowedMime =
+      !file.type ||
+      file.type === 'application/json' ||
+      file.type === 'text/json' ||
+      file.type === 'text/plain';
+
+    if (!lowerName.endsWith('.json') || !allowedMime || file.size <= 0 || file.size > MAX_BACKUP_BYTES) {
+      toast.error(t.reports.importJsonError);
+      return;
+    }
+
     try {
       const text = await file.text();
       const parsed = parseJsonBackup(text);
@@ -338,7 +360,47 @@ export function AccountModal({
 
               <div className="flex flex-wrap items-center gap-2">
                 <PWAInstallButton />
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  className="h-9 text-xs text-muted-foreground hover:text-foreground"
+                  onClick={() => {
+                    onClose();
+                    onOpenPrivacy();
+                  }}
+                >
+                  <ShieldCheck className="size-3.5" />
+                  <span>{t.legal.privacyPolicyBtn}</span>
+                </Button>
               </div>
+            </section>
+
+            <Separator />
+
+            {/* Account & Data Deletion (Play Store Compliance) */}
+            <section className="space-y-2.5 rounded-xl border border-destructive/25 bg-destructive/5 p-3.5">
+              <div className="space-y-0.5">
+                <h3 className="text-sm font-semibold text-destructive flex items-center gap-2">
+                  <Trash2 className="size-4 shrink-0" />
+                  <span>{t.legal.dangerZoneTitle}</span>
+                </h3>
+                <p className="text-xs text-muted-foreground leading-relaxed">
+                  {t.legal.dangerZoneDesc}
+                </p>
+              </div>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => setDeleteDialogOpen(true)}
+                className="h-9 text-xs border-destructive/40 text-destructive hover:bg-destructive hover:text-white"
+              >
+                <Trash2 className="size-3.5" />
+                <span>
+                  {isLocalMode ? t.legal.clearLocalDataBtn : t.legal.deleteCloudAccountBtn}
+                </span>
+              </Button>
             </section>
           </div>
 
@@ -384,6 +446,48 @@ export function AccountModal({
             <AlertDialogCancel disabled={importingBackup}>{t.detail.cancel}</AlertDialogCancel>
             <AlertDialogAction disabled={importingBackup} onClick={() => void handleConfirmImportBackup()}>
               {importingBackup ? t.reports.importingJsonBtn : t.reports.importJsonConfirmBtn}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      <AlertDialog
+        open={deleteDialogOpen}
+        onOpenChange={(open) => !deletingAccount && setDeleteDialogOpen(open)}
+      >
+        <AlertDialogContent dir={dir} className="w-[calc(100%-2rem)] sm:max-w-sm">
+          <AlertDialogHeader>
+            <AlertDialogTitle>
+              {isLocalMode ? t.legal.clearLocalConfirmTitle : t.legal.deleteCloudConfirmTitle}
+            </AlertDialogTitle>
+            <AlertDialogDescription>
+              {isLocalMode ? t.legal.clearLocalConfirmDesc : t.legal.deleteCloudConfirmDesc}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={deletingAccount}>{t.detail.cancel}</AlertDialogCancel>
+            <AlertDialogAction
+              disabled={deletingAccount}
+              className="bg-destructive text-white hover:bg-destructive/90"
+              onClick={async (e) => {
+                e.preventDefault();
+                setDeletingAccount(true);
+                try {
+                  await onDeleteAccountOrLocal();
+                  setDeleteDialogOpen(false);
+                  onClose();
+                } catch {
+                  toast.error(t.legal.deleteCloudError);
+                } finally {
+                  setDeletingAccount(false);
+                }
+              }}
+            >
+              {deletingAccount
+                ? t.legal.deletingCloudBtn
+                : isLocalMode
+                  ? t.legal.clearLocalConfirmBtn
+                  : t.legal.deleteCloudConfirmBtn}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
